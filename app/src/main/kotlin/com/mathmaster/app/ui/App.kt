@@ -219,10 +219,12 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
             ) {
                 items(SECTIONS.size) { index ->
                     val section = SECTIONS[index]
