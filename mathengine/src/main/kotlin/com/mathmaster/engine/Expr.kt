@@ -12,8 +12,8 @@ sealed class Expr {
     val isNumber: Boolean get() = this is Num
 
     companion object {
-        val ZERO = Num(0.0)
-        val ONE = Num(1.0)
+        val ZERO: Expr = Num(0.0)
+        val ONE: Expr = Num(1.0)
         fun n(v: Int) = Num(v.toDouble())
         fun n(v: Double) = Num(v)
         fun v(name: String) = Sym(name)

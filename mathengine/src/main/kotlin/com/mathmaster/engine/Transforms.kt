@@ -230,7 +230,7 @@ object Transforms {
         is Expr.Mul -> {
             val inv = f.args.filterIsInstance<Expr.Pow>().filter { it.exp is Expr.Num && it.exp.value < 0 }
             if (inv.isEmpty()) null
-            else Poly.fromExpr(inv.fold(Expr.ONE) { acc, p -> acc.times(p.base) }, s)
+            else Poly.fromExpr(inv.fold(Expr.ONE as Expr) { acc, p -> acc.times(p.base) }, s)
         }
         else -> null
     }
