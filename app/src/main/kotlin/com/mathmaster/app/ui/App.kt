@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Percent
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.ThreeDRotation
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Card
@@ -146,7 +145,7 @@ private val SECTIONS = listOf(
     Section(Routes.EQUATIONS, "sec_equations", Icons.Filled.Functions, Color(0xFF2D5BD1)),
     Section(Routes.CALCULATOR, "sec_calculator", Icons.Filled.Calculate, Color(0xFF0E9384)),
     Section(Routes.GRAPHING, "sec_graphing", Icons.Filled.ShowChart, Color(0xFF7C5CD6)),
-    Section(Routes.GRAPH3D, "sec_graph3d", Icons.Filled.ThreeDRotation, Color(0xFF2B8CD9)),
+    Section(Routes.GRAPH3D, "sec_graph3d", Icons.Filled.GridOn, Color(0xFF2B8CD9)),
     Section(Routes.CONICS, "sec_conics", Icons.Filled.Timeline, Color(0xFFD64550)),
     Section(Routes.CALCULUS, "sec_calculus", Icons.Filled.Insights, Color(0xFFB4621B)),
     Section(Routes.LINALG, "sec_linalg", Icons.Filled.GridOn, Color(0xFF2E7D6B)),

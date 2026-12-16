@@ -60,6 +60,8 @@ import com.mathmaster.engine.Conics
 import com.mathmaster.engine.GraphAnalysis
 import com.mathmaster.engine.Parser
 import com.mathmaster.engine.SolveResult
+import com.mathmaster.engine.toLatex
+import com.mathmaster.engine.toText
 
 private data class FnEntry(
     val id: Int,

@@ -134,9 +134,9 @@ object LatexPretty {
         s = s.replace("\\text{", "\\mathrm{")
 
         s = replaceCommandWithArgs(s, "\\frac") { a, b -> fraction(a, b) }
-        s = replaceCommandWithArgs(s, "\\binom") { a, b -> "C(${pretty(a)}, ${pretty(b)})" }
+        s = replaceCommandWithArgs(s, "\\binom") { a, b -> "C(${pretty(a)}, ${pretty(b ?: "")})" }
         s = replaceCommandWithArgs(s, "\\sqrt") { a, opt ->
-            if (opt != null) "(${pretty(a)})^(1/${pretty(opt)})" else "√(${pretty(a).let { if (it.length > 1) it else it }})"
+            if (opt != null) "(${pretty(a)})^(1/${pretty(opt ?: "")})" else "√(${pretty(a)})"
         }
         s = replaceCommandWithArgs(s, "\\mathrm") { a, _ -> pretty(a) }
         s = replaceCommandWithArgs(s, "\\operatorname") { a, _ -> pretty(a) }

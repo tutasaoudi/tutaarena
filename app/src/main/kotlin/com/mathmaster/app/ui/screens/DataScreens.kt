@@ -172,8 +172,8 @@ private fun NumericalCurve(points: List<Pair<Double, Double>>) {
             }
             val path = android.graphics.Path()
             points.forEachIndexed { index, p ->
-                val px = ((p.first - minX) / spanX * (w - 30f) + 15f)
-                val py = (h - 15f - (p.second - minY) / spanY * (h - 30f))
+                val px = ((p.first - minX) / spanX * (w - 30f) + 15f).toFloat()
+                val py = (h - 15f - (p.second - minY) / spanY * (h - 30f)).toFloat()
                 if (index == 0) path.moveTo(px, py) else path.lineTo(px, py)
             }
             native.drawPath(path, paint)
