@@ -39,6 +39,7 @@ object Integrate {
     }
 
     private fun integrateMul(e: Expr.Mul, v: String, depth: Int): Anti? {
+        println("DIAG mul: factors=" + e.args.map { it.toText() } + " v=$v depth=$depth")
         val factors = e.args
         val constFactors = factors.filter { !it.hasVar(v) }
         val varFactors = factors.filter { it.hasVar(v) }
@@ -58,6 +59,7 @@ object Integrate {
     /** ∫ F(u(x))·R(x) dx with R(x) = k·u'(x). */
     private fun substitution(varFactors: List<Expr>, v: String, depth: Int): Anti? {
         for ((i, f) in varFactors.withIndex()) {
+            println("DIAG sub: f=" + f.toText() + " i=" + i + " rest=" + varFactors.filterIndexed { j, _ -> j != i }.map { it.toText() })
             val u = when (f) {
                 is Expr.Fn -> f.args[0]
                 is Expr.Pow -> f.base
@@ -98,6 +100,7 @@ object Integrate {
             if (!value.isFinite()) return null
             value
         }
+        println("DIAG cf: e=" + e.toText() + " values=" + values)
         val first = values[0]
         val stable = values.all { abs(it - first) <= 1e-8 * (1.0 + abs(first)) }
         return if (stable) first else null
