@@ -169,7 +169,7 @@ object LatexPretty {
         for (c in s) {
             when (c) {
                 '(' -> depth++
-                ')' -> depth---
+                ')' -> depth--
             }
             if (depth == 0 && (c == '+' || c == '-' || c == ' ')) return true
         }
