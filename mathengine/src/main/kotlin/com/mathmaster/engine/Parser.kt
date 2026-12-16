@@ -142,6 +142,7 @@ private class Tokenizer(private val s: String) {
 
 private class RecursiveParser(private val tokens: List<Token>) {
     private var pos = 0
+    private var barDepth = 0
 
     private fun peek(): Token = tokens[pos]
     private fun next(): Token = tokens[pos++]
@@ -163,7 +164,8 @@ private class RecursiveParser(private val tokens: List<Token>) {
     }
 
     private fun startsAtom(t: Token): Boolean =
-        t.type == TT.NUM || t.type == TT.IDENT || t.type == TT.LPAREN || t.type == TT.BAR
+        t.type == TT.NUM || t.type == TT.IDENT || t.type == TT.LPAREN ||
+            (t.type == TT.BAR && barDepth == 0)
 
     private fun parseTerm(): Expr {
         var left = parseUnary()
@@ -245,7 +247,9 @@ private class RecursiveParser(private val tokens: List<Token>) {
             }
             TT.BAR -> {
                 next()
+                barDepth++
                 val e = parseExpr()
+                barDepth--
                 if (peek().type != TT.BAR) throw MathException("قيمة مطلقة غير مغلقة '|'")
                 next()
                 fn("abs", e)

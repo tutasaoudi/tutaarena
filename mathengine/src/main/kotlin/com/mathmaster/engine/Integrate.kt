@@ -67,8 +67,9 @@ object Integrate {
             val du = Diff.d(u, v)
             if (du == Expr.ZERO) continue
             val rest = Simplify.mul(varFactors.filterIndexed { j, _ -> j != i })
-            val ratio = Simplify.simplify(rest.div(du))
-            if (ratio.hasVar(v)) continue
+            val ratioRaw = Simplify.simplify(rest.div(du))
+            val ratio: Expr = if (!ratioRaw.hasVar(v)) ratioRaw
+            else Expr.n(constantFactor(ratioRaw, v) ?: continue)
             // ∫ F(u) du  (treat u as the variable)
             val uv = "__u"
             val fOfU = replace(u, v, Expr.Sym(uv)).let { uu ->
@@ -83,6 +84,23 @@ object Integrate {
             return Anti(Simplify.mul(listOf(ratio, back)), "substitution")
         }
         return null
+    }
+
+    /** Value of an expression that should not depend on [v], or null when it does. */
+    private fun constantFactor(e: Expr, v: String): Double? {
+        val samples = listOf(1.13, 2.37, 3.71)
+        val values = samples.map { x ->
+            val value = try {
+                Eval.eval(e, mapOf(v to x))
+            } catch (_: Exception) {
+                return null
+            }
+            if (!value.isFinite()) return null
+            value
+        }
+        val first = values[0]
+        val stable = values.all { abs(it - first) <= 1e-8 * (1.0 + abs(first)) }
+        return if (stable) first else null
     }
 
     private fun replace(e: Expr, name: String, by: Expr): Expr = when (e) {
@@ -287,12 +305,14 @@ object Integrate {
         val d = Diff.d(anti, v)
         val samples = listOf(0.37, 1.21, 2.03, 0.66)
         var allGood = true
+        var checked = 0
         for (x in samples) {
             val lhs = try { Eval.eval(d, mapOf(v to x)) } catch (_: Exception) { continue }
             val rhs = try { Eval.eval(integrand, mapOf(v to x)) } catch (_: Exception) { continue }
             val scale = 1.0 + abs(rhs)
             if (abs(lhs - rhs) / scale > 1e-4) allGood = false
+            checked++
         }
-        return allGood
+        return allGood && checked > 0
     }
 }

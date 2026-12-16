@@ -247,8 +247,9 @@ object Eval {
                 "log" -> x.log10()
                 "log2" -> x.ln().let { Cx(it.re / Math.log(2.0), it.im / Math.log(2.0)) }
                 "logb" -> {
-                    val b = Cx.of(a[0].re)
-                    x.ln() / b.ln()
+                    // logb(a, b) = log_a(b)
+                    val value = if (a.size > 1) a[1] else x
+                    value.ln() / x.ln()
                 }
                 "exp" -> x.exp()
                 "sqrt" -> x.sqrt()

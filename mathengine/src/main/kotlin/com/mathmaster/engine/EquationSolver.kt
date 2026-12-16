@@ -24,6 +24,7 @@ object EquationSolver {
     }
 
     fun solveEquation(eq: Equation, variable: String? = null): SolveResult {
+        solveAbsolute(eq, variable)?.let { return it }
         val title = "Solve equation"
         val zero = Simplify.simplify(Simplify.expand(eq.zeroForm))
         val steps = mutableListOf<Step>()
@@ -478,4 +479,79 @@ object EquationSolver {
             hasVariableDenominator(e.base, v) || hasVariableDenominator(e.exp, v)
         is Expr.Fn -> e.args.any { hasVariableDenominator(it, v) }
     }
+    /**
+     * |u(x)| = C is equivalent to the two branch equations u(x) = C and
+     * u(x) = -C.  Both branches are solved by the normal pipeline and every
+     * candidate is substituted back into the original equation.
+     */
+    private fun solveAbsolute(eq: Equation, variable: String?): SolveResult? {
+        val zero = Simplify.simplify(eq.zeroForm)
+        val args = (zero as? Expr.Add)?.args ?: return null
+        val absFn = args.filterIsInstance<Expr.Fn>()
+            .firstOrNull { it.name == "abs" && it.args.size == 1 } ?: return null
+        if (args.count { it is Expr.Fn && it.name == "abs" } != 1) return null
+        val rest = args.filter { it !== absFn }
+        if (rest.any { it.freeVars().isNotEmpty() }) return null
+        val u = absFn.args[0]
+        val offset = Simplify.add(rest)           // abs(u) + offset = 0
+        val target = neg(offset)                  // abs(u) = target
+        val vars = zero.freeVars().toList().sorted()
+        val v = variable?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if ("x" in vars) "x" else vars.firstOrNull() ?: "x"
+        if (!u.hasVar(v)) return null
+
+        val steps = mutableListOf<Step>(
+            Step("Original equation", eq.toLatex()),
+            Step("Absolute value", "\\left|${u.toLatex()}\\right| = ${target.toLatex()}"),
+            Step(
+                "Split into two branches",
+                "\\left|w\\right| = a \\iff w = a \\;\\text{or}\\; w = -a"
+            )
+        )
+        val found = mutableListOf<Double>()
+        var exactAll = true
+        var branchesSolved = 0
+        for (target2 in listOf(target, neg(target))) {
+            val branch = try {
+                solveEquation(Equation(u, target2), v)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            if (!branch.ok || branch.summary.contains("No solution")) continue
+            branchesSolved++
+            exactAll = exactAll && branch.exact
+            branch.steps.take(3).forEach { steps.add(Step("Branch", it.latex.ifBlank { it.title })) }
+            Regex("[-+]?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?")
+                .findAll(branch.summary)
+                .forEach { m ->
+                    val candidate = m.value.toDoubleOrNull() ?: return@forEach
+                    val residual = try {
+                        abs(Eval.eval(zero, mapOf(v to candidate)))
+                    } catch (_: Exception) {
+                        Double.NaN
+                    }
+                    if (residual.isFinite() && residual < 1e-6 && found.none { abs(it - candidate) < 1e-9 }) {
+                        found.add(candidate)
+                    }
+                }
+        }
+        if (branchesSolved == 0) return null
+        if (found.isEmpty()) {
+            return SolveResult(
+                title = "Solve equation",
+                summary = "No real solution: the two branches are inconsistent",
+                steps = steps,
+                exact = exactAll
+            )
+        }
+        steps.add(Step("Verification", "Each candidate is substituted back into the original equation"))
+        return SolveResult(
+            title = "Solve equation",
+            summary = "Solutions: " + found.joinToString(" , ") { "$v = ${Fmt.num(it, 8)}" },
+            latex = found.joinToString(" \\;\\text{or}\\; ") { "$v = ${Fmt.latexNum(it)}" },
+            steps = steps,
+            exact = exactAll
+        )
+    }
+
 }

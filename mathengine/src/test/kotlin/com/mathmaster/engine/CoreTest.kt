@@ -58,7 +58,7 @@ class CoreTest {
         assertEquals(5.0, z.abs(), 1e-12)
         assertEquals(-7.0, (z * z).re, 1e-9)
         assertEquals(24.0, (z * z).im, 1e-9)
-        assertEquals(3.0, (z * z.conj()).re, 1e-9)
+        assertEquals(25.0, (z * z.conj()).re, 1e-9)
         val roots = Cx.roots(Cx.ONE, 3)
         assertEquals(3, roots.size)
         roots.forEach { assertEquals(1.0, it.pow(3).abs(), 1e-9) }

@@ -13,7 +13,7 @@ class CalculusTest {
     @Test
     fun derivativeOfPolynomial() {
         val d = Diff.d(Parser.parse("x^4 - 3x^2 + 7x - 5"), "x")
-        assertEquals(4.0, num(d, "x", 1.0), 1e-9)
+        assertEquals(4.0 - 6.0 + 7.0, num(d, "x", 1.0), 1e-9)
         assertEquals(32.0 - 12.0 + 7.0, num(d, "x", 2.0), 1e-9)
     }
 

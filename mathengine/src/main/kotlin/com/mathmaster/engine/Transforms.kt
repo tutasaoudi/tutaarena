@@ -130,7 +130,7 @@ object Transforms {
         return try {
             val f = Parser.parse(input)
             steps.add(Step("F(s)", f.toLatex()))
-            val num = Poly.fromExpr(f, s)
+            val num = numerator(f, s)
             val den = denominator(f, s)
             if (num == null || den == null) {
                 return SolveResult(
@@ -226,13 +226,33 @@ object Transforms {
         }
     }
 
+    private fun negativePowerBase(e: Expr): Expr? = when (e) {
+        is Expr.Pow -> if (e.exp is Expr.Num && e.exp.value < 0) e.base else null
+        else -> null
+    }
+
     private fun denominator(f: Expr, s: String): Poly? = when (f) {
         is Expr.Mul -> {
-            val inv = f.args.filterIsInstance<Expr.Pow>().filter { it.exp is Expr.Num && it.exp.value < 0 }
+            val inv = f.args.mapNotNull { negativePowerBase(it) }
             if (inv.isEmpty()) null
-            else Poly.fromExpr(inv.fold(Expr.ONE as Expr) { acc, p -> acc.times(p.base) }, s)
+            else Poly.fromExpr(inv.reduce { a, b -> a.times(b) }, s)
         }
+        is Expr.Pow -> negativePowerBase(f)?.let { Poly.fromExpr(it, s) }
         else -> null
+    }
+
+    private fun numerator(f: Expr, s: String): Poly? = when (f) {
+        is Expr.Mul -> {
+            val inv = f.args.mapNotNull { negativePowerBase(it) }
+            if (inv.isEmpty()) Poly.fromExpr(f, s)
+            else {
+                val positive = f.args.filter { negativePowerBase(it) == null }
+                if (positive.isEmpty()) Poly(doubleArrayOf(1.0))
+                else Poly.fromExpr(Simplify.mul(positive), s)
+            }
+        }
+        is Expr.Pow -> if (negativePowerBase(f) != null) Poly(doubleArrayOf(1.0)) else Poly.fromExpr(f, s)
+        else -> Poly.fromExpr(f, s)
     }
 
     // ------------------------------------------------------------------
