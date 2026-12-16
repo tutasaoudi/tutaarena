@@ -51,6 +51,10 @@ jobs:
               echo '```'
               python3 tools/test_report.py | head -60
               echo '```'
+              echo "### Diagnostics"
+              echo '```'
+              grep -E "DIAG" build-test.log | head -40
+              echo '```'
             } > report.md
             gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md >/dev/null || true
             exit $code
