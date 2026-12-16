@@ -30,12 +30,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val problems: StateFlow<List<ProblemEntity>> =
         dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun setLanguage(code: String) {
+    fun applyLanguage(code: String) {
         language = code
         prefs.edit().putString("lang", code).apply()
     }
 
-    fun setDarkMode(value: Boolean) {
+    fun applyDarkMode(value: Boolean) {
         darkMode = value
         prefs.edit().putBoolean("dark", value).apply()
     }

@@ -202,14 +202,14 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                                     )
                                 },
                                 onClick = {
-                                    vm.setLanguage(l.code)
+                                    vm.applyLanguage(l.code)
                                     langMenu = false
                                 }
                             )
                         }
                     }
                 }
-                IconButton(onClick = { vm.setDarkMode(!vm.darkMode) }) {
+                IconButton(onClick = { vm.applyDarkMode(!vm.darkMode) }) {
                     Icon(
                         if (vm.darkMode) Icons.Filled.LightMode else Icons.Filled.DarkMode,
                         contentDescription = tr("theme")
