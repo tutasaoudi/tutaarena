@@ -256,6 +256,8 @@ fun ResultPanel(
     extraContent: (@Composable ColumnScope.() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val copiedMsg = tr("copied")
+    val savedMsg = tr("saved")
     var stepsOpen by remember(result) { mutableStateOf(true) }
 
     if (result == null) {
@@ -340,7 +342,7 @@ fun ResultPanel(
                     AssistChip(
                         onClick = {
                             onCopyLatex(result.latex)
-                            Toast.makeText(context, tr("copied"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
                         },
                         label = { Text("LaTeX") },
                         leadingIcon = {
@@ -352,7 +354,7 @@ fun ResultPanel(
                     AssistChip(
                         onClick = {
                             onSave()
-                            Toast.makeText(context, tr("saved"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
                         },
                         label = { Text(tr("save")) },
                         leadingIcon = { Icon(Icons.Filled.Save, contentDescription = null, Modifier.size(16.dp)) }

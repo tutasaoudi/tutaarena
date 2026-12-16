@@ -133,7 +133,7 @@ object LatexPretty {
             .replace("&", "  ")
         s = s.replace("\\text{", "\\mathrm{")
 
-        s = replaceCommandWithArgs(s, "\\frac") { a, b -> fraction(a, b) }
+        s = replaceCommandWithArgs(s, "\\frac") { a, b -> fraction(a, b ?: "") }
         s = replaceCommandWithArgs(s, "\\binom") { a, b -> "C(${pretty(a)}, ${pretty(b ?: "")})" }
         s = replaceCommandWithArgs(s, "\\sqrt") { a, opt ->
             if (opt != null) "(${pretty(a)})^(1/${pretty(opt ?: "")})" else "√(${pretty(a)})"

@@ -99,6 +99,9 @@ fun GraphingScreen(vm: MainViewModel, onBack: () -> Unit) {
     var pointX by remember { mutableStateOf("1") }
     var rangeA by remember { mutableStateOf("0") }
     var rangeB by remember { mutableStateOf("3.14") }
+    val rootsLabel = tr("roots")
+    val extremaLabel = tr("extrema")
+    val intersectionsLabel = tr("intersections")
 
     val functions: List<PlotFunction2D> = remember(entries) {
         entries.filter { it.visible }.mapNotNull { entry ->
@@ -283,7 +286,7 @@ fun GraphingScreen(vm: MainViewModel, onBack: () -> Unit) {
                     val roots = GraphAnalysis.roots(e, "x", viewport.xMin, viewport.xMax)
                     highlights = roots.map { it to GraphAnalysis.safeEval(e, "x", it) }
                     result = SolveResult(
-                        title = tr("roots"),
+                        title = rootsLabel,
                         summary = if (roots.isEmpty()) "no root in the window"
                         else roots.joinToString(", ") { fmt(it) },
                         steps = listOf(
@@ -300,7 +303,7 @@ fun GraphingScreen(vm: MainViewModel, onBack: () -> Unit) {
                     val ext = GraphAnalysis.extrema(e, "x", viewport.xMin, viewport.xMax)
                     highlights = ext.map { it.x to it.y }
                     result = SolveResult(
-                        title = tr("extrema"),
+                        title = extremaLabel,
                         summary = ext.joinToString(", ") { "(${fmt(it.x)}, ${fmt(it.y)}) ${it.kind}" },
                         steps = ext.map {
                             com.mathmaster.engine.Step(
@@ -318,7 +321,7 @@ fun GraphingScreen(vm: MainViewModel, onBack: () -> Unit) {
                     )
                     highlights = pts
                     result = SolveResult(
-                        title = tr("intersections"),
+                        title = intersectionsLabel,
                         summary = pts.joinToString(", ") { "(${fmt(it.first)}, ${fmt(it.second)})" },
                         steps = pts.map {
                             com.mathmaster.engine.Step(
