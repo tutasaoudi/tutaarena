@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,21 +33,44 @@ jobs:
           sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
           echo "ANDROID_HOME=$ANDROID_HOME"
 
+      # Logs are mirrored through the GitHub API because the storage blobs are
+      # not always reachable for external tooling.
       - name: Run math engine unit tests
-        run: gradle :mathengine:test --no-daemon --stacktrace
-
-      - name: Publish test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-test-report
-          path: mathengine/build/reports/tests/test
+        run: |
+          set +e
+          gradle :mathengine:test --no-daemon --stacktrace --console=plain > build-test.log 2>&1
+          code=$?
+          tail -c 20000 build-test.log
+          if [ $code -ne 0 ]; then
+            {
+              echo "### Engine test failure"
+              echo '```'
+              grep -E "e: file|error:|FAILED|Caused by|expected:|java.lang|Exception" build-test.log | head -120
+              echo '```'
+            } > report.md
+            gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md >/dev/null || true
+            exit $code
+          fi
 
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle :app:assembleDebug --no-daemon --stacktrace --console=plain > build-app.log 2>&1
+          code=$?
+          tail -c 20000 build-app.log
+          if [ $code -ne 0 ]; then
+            {
+              echo "### App build failure"
+              echo '```'
+              grep -E "^e: file|error:|FAILED|Caused by|Unresolved|Execution failed" build-app.log | head -120
+              echo '```'
+            } > report.md
+            gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md >/dev/null || true
+            exit $code
+          fi
 
       - name: Assemble release APK (debug-signed, installable)
-        run: gradle :app:assembleRelease --no-daemon --stacktrace || true
+        run: gradle :app:assembleRelease --no-daemon --console=plain || true
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
@@ -57,8 +82,6 @@ jobs:
 
       - name: Publish APK to GitHub Releases
         if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           TAG="apk-latest"
