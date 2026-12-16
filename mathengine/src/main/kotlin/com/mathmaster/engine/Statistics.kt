@@ -25,7 +25,7 @@ object Statistics {
         val sorted = data.sortedArray()
         val mean = data.average()
         val median = if (n % 2 == 1) sorted[n / 2] else (sorted[n / 2 - 1] + sorted[n / 2]) / 2
-        val mode = data.groupingBy { it }.eachCount().maxByOrNull { it.value }
+        val mode: Double? = data.toList().groupingBy { it }.eachCount().maxByOrNull { it.value }
             ?.let { if (it.value > 1) it.key else null }
         val varSample = if (n > 1) data.sumOf { (it - mean) * (it - mean) } / (n - 1) else 0.0
         val varPop = data.sumOf { (it - mean) * (it - mean) } / n

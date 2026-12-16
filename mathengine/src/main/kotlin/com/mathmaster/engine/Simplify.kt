@@ -135,7 +135,10 @@ object Simplify {
                 if (a is Expr.Pow && a.exp == Expr.n(2)) fn("abs", a.base) else Expr.Fn(name, args)
             }
             "ln" -> if (args[0] == Expr.v("e")) Expr.ONE else Expr.Fn(name, args)
-            "exp" -> if (args[0] is Expr.Num && args[0].value == 0.0) Expr.ONE else Expr.Fn(name, args)
+            "exp" -> {
+                val a0 = args[0]
+                if (a0 is Expr.Num && a0.value == 0.0) Expr.ONE else Expr.Fn(name, args)
+            }
             else -> Expr.Fn(name, args)
         }
     }

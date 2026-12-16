@@ -376,11 +376,11 @@ object Conics {
                     directrix = "Y = ${Fmt.num(vy - p, 8)} (rotated frame)"
                     axis = "X = ${Fmt.num(vx, 8)} (rotated frame)"
                 }
-                steps.add(Step("Completed square", "\left(${if (horizontal) "Y" else "X"} - ${Fmt.latexNum(shift)}\right)^{2} = ${Fmt.latexNum(-4 * p)}\,${if (horizontal) "\left(X - ${Fmt.latexNum(vx)}\right)" else "\left(Y - ${Fmt.latexNum(vy)}\right)"}"))
-                steps.add(Step("Vertex (rotated frame)", "(${Fmt.latexNum(vx)},\, ${Fmt.latexNum(vy)})"))
-                steps.add(Step("Vertex (original frame)", "(${Fmt.latexNum(xv)},\, ${Fmt.latexNum(yv)})"))
+                steps.add(Step("Completed square", "\\left(${if (horizontal) "Y" else "X"} - ${Fmt.latexNum(shift)}\\right)^{2} = ${Fmt.latexNum(-4 * p)}\\,${if (horizontal) "\\left(X - ${Fmt.latexNum(vx)}\\right)" else "\\left(Y - ${Fmt.latexNum(vy)}\\right)"}"))
+                steps.add(Step("Vertex (rotated frame)", "(${Fmt.latexNum(vx)},\\, ${Fmt.latexNum(vy)})"))
+                steps.add(Step("Vertex (original frame)", "(${Fmt.latexNum(xv)},\\, ${Fmt.latexNum(yv)})"))
                 steps.add(Step("Focal parameter", "p = ${Fmt.latexNum(p)}"))
-                steps.add(Step("Focus (rotated frame)", "(${Fmt.latexNum(focusX)},\, ${Fmt.latexNum(focusY)})"))
+                steps.add(Step("Focus (rotated frame)", "(${Fmt.latexNum(focusX)},\\, ${Fmt.latexNum(focusY)})"))
                 steps.add(Step("Directrix", directrix))
                 steps.add(Step("Axis of symmetry", axis))
                 steps.add(Step("Opening direction", if (p > 0) (if (horizontal) "towards +X" else "towards +Y") else (if (horizontal) "towards −X" else "towards −Y")))
@@ -388,7 +388,7 @@ object Conics {
                 SolveResult(
                     title = "Conic",
                     summary = "Parabola: vertex (${Fmt.num(xv, 8)}, ${Fmt.num(yv, 8)}), p = ${Fmt.num(p, 8)}, focus (${Fmt.num(focusX, 8)}, ${Fmt.num(focusY, 8)})",
-                    latex = "\left(${if (horizontal) "Y" else "X"} - ${Fmt.latexNum(shift)}\right)^{2} = ${Fmt.latexNum(-4 * p)}\,${if (horizontal) "\left(X - ${Fmt.latexNum(vx)}\right)" else "\left(Y - ${Fmt.latexNum(vy)}\right)"}",
+                    latex = "\\left(${if (horizontal) "Y" else "X"} - ${Fmt.latexNum(shift)}\\right)^{2} = ${Fmt.latexNum(-4 * p)}\\,${if (horizontal) "\\left(X - ${Fmt.latexNum(vx)}\\right)" else "\\left(Y - ${Fmt.latexNum(vy)}\\right)"}",
                     steps = steps,
                     exact = true
                 )

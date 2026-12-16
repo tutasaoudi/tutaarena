@@ -291,7 +291,7 @@ class Matrix(val rows: Int, val cols: Int, val data: Array<DoubleArray>) {
     fun eigenvectorFor(lambda: Double): DoubleArray? {
         val n = rows
         val shifted = Matrix(n, n, Array(n) { i -> DoubleArray(n) { j -> data[i][j] - if (i == j) lambda else 0.0 } })
-        return nullVector(shifted)
+        return shifted.nullVector()
     }
 
     /** A non-zero null vector, or null when the null space is trivial. */

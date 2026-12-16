@@ -487,7 +487,7 @@ object Calculus {
         return try {
             val steps = mutableListOf<Step>()
             steps.add(Step("Function", "f($v) = ${f.toLatex()}"))
-            steps.add(Step("Expansion point", "$v_0 = ${Fmt.latexNum(center)}"))
+            steps.add(Step("Expansion point", "${v}_0 = ${Fmt.latexNum(center)}"))
             val terms = mutableListOf<String>()
             val latexTerms = mutableListOf<String>()
             var derivative = f

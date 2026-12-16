@@ -213,7 +213,7 @@ object Transforms {
             // distinct real poles: partial fractions
             val A = (n0 - r2 * n1) / (a2 * (r1 - r2)) * 1.0
             val B = (n0 - r1 * n1) / (a2 * (r2 - r1)) * 1.0
-            steps.add(Step("Poles", "$s_1 = ${Fmt.latexNum(r1)},\\; s_2 = ${Fmt.latexNum(r2)}"))
+            steps.add(Step("Poles", "${s}_1 = ${Fmt.latexNum(r1)},\\; ${s}_2 = ${Fmt.latexNum(r2)}"))
             steps.add(Step("Partial fractions", "\\frac{${Fmt.latexNum(A)}}{s - ${Fmt.latexNum(r1)}} + \\frac{${Fmt.latexNum(B)}}{s - ${Fmt.latexNum(r2)}}"))
             SolveResult(
                 title = "Inverse Laplace transform",

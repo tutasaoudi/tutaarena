@@ -29,7 +29,7 @@ fun Expr.plus(o: Expr): Expr = when {
 
 fun Expr.minus(o: Expr): Expr = this.plus(neg(o))
 
-fun neg(e: Expr): Expr = times(Expr.n(-1), e)
+fun neg(e: Expr): Expr = Expr.n(-1).times(e)
 
 fun Expr.times(o: Expr): Expr = when {
     this is Expr.Num && o is Expr.Num -> Expr.Num(value * o.value)

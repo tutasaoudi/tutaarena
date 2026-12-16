@@ -276,7 +276,7 @@ object Numerics {
     fun limitNumeric(f: (Double) -> Double, target: Double, fromRight: Boolean = true, twoSided: Boolean = false): Double? {
         val hs = doubleArrayOf(1e-1, 1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7)
         fun side(sign: Int): Double? {
-            val vals = hs.mapNotNull {
+            val vals = hs.toList().mapNotNull {
                 val x = target + sign * it
                 try { f(x).takeIf { v -> v.isFinite() } } catch (_: Exception) { null }
             }

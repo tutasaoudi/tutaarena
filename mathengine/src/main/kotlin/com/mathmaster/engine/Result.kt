@@ -121,7 +121,7 @@ object Fmt {
             r.contains('/') -> {
                 val parts = r.split('/')
                 val num = if (parts[0] == "1") "" else if (parts[0] == "-1") "-" else parts[0]
-                "$numπ/${parts[1]}"
+                "${num}π/${parts[1]}"
             }
             else -> "$r π"
         }
