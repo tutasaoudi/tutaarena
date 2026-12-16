@@ -43,20 +43,13 @@ jobs:
           tail -c 20000 build-test.log
           if [ $code -ne 0 ]; then
             {
-              echo "### Engine test failure"
+              echo "### Engine failure"
               echo '```'
-              grep -E "e: file|error:|FAILED|Caused by|expected:|java.lang|Exception" build-test.log | head -60
+              grep -E "e: file|error:|FAILED|Caused by|Unresolved" build-test.log | head -40
               echo '```'
               echo "### Assertion details"
               echo '```'
-              python3 -c "
-import glob, xml.etree.ElementTree as ET
-for f in sorted(glob.glob('mathengine/build/test-results/test/*.xml')):
-    for tc in ET.parse(f).getroot().iter('testcase'):
-        for fl in tc.findall('failure'):
-            m = (fl.get('message') or '').replace(chr(10), ' ')[:300]
-            print(tc.get('classname') + '.' + tc.get('name') + ' -> ' + m)
-" 2>/dev/null | head -80
+              python3 tools/test_report.py | head -60
               echo '```'
             } > report.md
             gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md >/dev/null || true
@@ -73,7 +66,7 @@ for f in sorted(glob.glob('mathengine/build/test-results/test/*.xml')):
             {
               echo "### App build failure"
               echo '```'
-              grep -E "^e: file|error:|FAILED|Caused by|Unresolved|Execution failed" build-app.log | head -120
+              grep -E "^e: file|error:|FAILED|Caused by|Unresolved" build-app.log | head -80
               echo '```'
             } > report.md
             gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md >/dev/null || true
@@ -91,20 +84,16 @@ for f in sorted(glob.glob('mathengine/build/test-results/test/*.xml')):
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
 
-      - name: Publish APK to GitHub Releases
-        if: success()
+      - name: Publish release with APKs
         run: |
           set -e
-          TAG="apk-latest"
-          FILES=""
-          for f in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
-            [ -f "$f" ] && FILES="$FILES $f"
-          done
-          echo "APKs:$FILES"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" $FILES --clobber
-          else
-            gh release create "$TAG" $FILES \
-              --title "MATH MASTER – Latest APK" \
-              --notes "Automated build from commit ${GITHUB_SHA} on ${GITHUB_REF_NAME}."
+          tag="apk-latest"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release delete "$tag" --yes --cleanup-tag || true
+            sleep 2
           fi
+          gh release create "$tag" \
+            app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk \
+            --title "Math Master – latest APK" \
+            --notes "Signed (debug key) installable build from commit ${GITHUB_SHA}." \
+            --latest
