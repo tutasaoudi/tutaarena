@@ -70,6 +70,23 @@ object Statistics {
         )
     }
 
+    data class Regression(val slope: Double, val intercept: Double, val r: Double, val r2: Double)
+
+    /** Slope/intercept/correlation only, used by the graphing screen. */
+    fun regressionParams(x: DoubleArray, y: DoubleArray): Regression? {
+        if (x.size != y.size || x.size < 2) return null
+        val mx = x.average()
+        val my = y.average()
+        val sxx = x.sumOf { (it - mx) * (it - mx) }
+        val syy = y.sumOf { (it - my) * (it - my) }
+        val sxy = x.indices.sumOf { (x[it] - mx) * (y[it] - my) }
+        if (abs(sxx) < 1e-14) return null
+        val slope = sxy / sxx
+        val intercept = my - slope * mx
+        val r = if (syy > 1e-14) sxy / sqrt(sxx * syy) else 0.0
+        return Regression(slope, intercept, r, r * r)
+    }
+
     fun linearRegression(x: DoubleArray, y: DoubleArray): SolveResult {
         if (x.size != y.size || x.size < 2) return SolveResult.fail("Regression", "عدد القيم غير متساوٍ أو أقل من 2")
         val n = x.size

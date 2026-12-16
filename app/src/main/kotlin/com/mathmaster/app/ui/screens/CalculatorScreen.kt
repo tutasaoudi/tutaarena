@@ -44,13 +44,11 @@ fun CalculatorScreen(onBack: () -> Unit) {
     var answer by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(listOf<String>()) }
 
-    val preview: String = remember(expr, degreeMode) {
-        if (expr.isBlank()) return@remember ""
-        try {
+    val preview: String = remember(expr, degreeMode, memory) {
+        if (expr.isBlank()) "" else try {
             val e = Parser.parse(expr)
-            val vars = if (memory != null) mapOf("M" to memory!!) else emptyMap()
-            val value = Eval.eval(e, vars.ifEmpty { emptyMap<kotlin.String, Double>() }, degreeMode)
-            Fmt.smart(value)
+            val vars: Map<String, Double> = if (memory != null) mapOf("M" to memory!!) else emptyMap()
+            Fmt.smart(Eval.eval(e, vars, degreeMode))
         } catch (e: Exception) {
             ""
         }
