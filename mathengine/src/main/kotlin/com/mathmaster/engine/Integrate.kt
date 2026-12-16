@@ -176,15 +176,19 @@ object Integrate {
                     "power rule (linear substitution)"
                 )
             }
-            // 1/(1+x^2) -> atan ; 1/sqrt(1-x^2) -> asin
-            if (n == -1.0 && isOnePlusSquare(base, v)) {
-                val a = linearCoeff(base, v)
-                if (a != null) return Anti(Simplify.mul(listOf(Expr.Num(1.0 / a), fn("atan", base))), "arctan rule")
-            }
-            if (n == -0.5) {
-                if (isOneMinusSquare(base, v)) {
-                    val a = linearCoeff(base, v)
-                    if (a != null) return Anti(Simplify.mul(listOf(Expr.Num(1.0 / a), fn("asin", base))), "arcsin rule")
+            // 1/(1+(ax)^2) -> atan(ax)/a ; 1/sqrt(1-(ax)^2) -> asin(ax)/a
+            onePlusMinusSquare(base, v)?.let { (sign, a, arg) ->
+                if (n == -1.0 && sign > 0) {
+                    return Anti(
+                        Simplify.mul(listOf(Expr.n(1.0 / abs(a)), fn("atan", arg))),
+                        "arctan rule"
+                    )
+                }
+                if (abs(n + 0.5) < 1e-12 && sign < 0) {
+                    return Anti(
+                        Simplify.mul(listOf(Expr.n(1.0 / abs(a)), fn("asin", arg))),
+                        "arcsin rule"
+                    )
                 }
             }
         }
@@ -199,16 +203,30 @@ object Integrate {
         return null
     }
 
-    private fun isOnePlusSquare(base: Expr, v: String): Boolean = when (base) {
-        is Expr.Pow -> base.exp == Expr.n(2) && base.base == Expr.Sym(v)
-        is Expr.Add -> base.args.any { it == Expr.ONE } && base.args.any { it is Expr.Pow && it.exp == Expr.n(2) }
-        else -> false
-    }
-
-    private fun isOneMinusSquare(base: Expr, v: String): Boolean = when (base) {
-        is Expr.Add -> base.args.any { it == Expr.ONE } &&
-            base.args.any { it is Expr.Mul && it.args.any { a -> a is Expr.Pow && a.exp == Expr.n(2) } }
-        else -> false
+    /**
+     * Recognises `1 ± (a·v)^2` and returns (sign, a, a·v) where sign is +1 for
+     * `1 + (a·v)^2` and -1 for `1 - (a·v)^2`.
+     */
+    private fun onePlusMinusSquare(base: Expr, v: String): Triple<Int, Double, Expr>? {
+        if (base !is Expr.Add) return null
+        if (base.args.none { it is Expr.Num && it.value == 1.0 }) return null
+        for (arg in base.args) {
+            if (arg is Expr.Num) continue
+            var sign = 1.0
+            var rest: Expr = arg
+            if (arg is Expr.Mul) {
+                val nums = arg.args.filterIsInstance<Expr.Num>()
+                if (nums.size != 1) continue
+                sign = nums[0].value
+                val others = arg.args.filterNot { it is Expr.Num }
+                if (others.size != 1) continue
+                rest = others[0]
+            }
+            if (rest !is Expr.Pow || rest.exp != Expr.n(2.0)) continue
+            val a = linearCoeff(rest.base, v) ?: continue
+            return Triple(if (sign > 0) 1 else -1, a, rest.base)
+        }
+        return null
     }
 
     /** ∫ f(u) du for a single-variable inner expression u. */
