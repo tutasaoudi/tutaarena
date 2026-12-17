@@ -149,7 +149,8 @@ class ChronosExtraTest {
         assertEquals(6, g.preview)
         // G[0][1] = number of rows containing both 0 and 1 = 1
         assertEquals(1.0 / 5.0, g.block[0][1], 1e-12)
-        assertEquals(1.0 / 5.0, g.diagonal[0], 1e-12)
+        // prime #0 appears in two of the five relations
+        assertEquals(2.0 / 5.0, g.diagonal[0], 1e-12)
         assertTrue(g.density in 0.0..1.0)
     }
 }
