@@ -44,8 +44,9 @@ object CrossCheck {
             // Method 2 — two half-size exponentiations plus Garner recombination
             val m1 = raw.modPow(dp, p)
             val m2 = raw.modPow(dq, q)
-            val h = qInv.multiply(m2.subtract(m1)).mod(p)
-            val recombined = m1.add(h.multiply(p)).mod(n)
+            // Garner: m = m2 + q·t with t = (m1 − m2)·q⁻¹ mod p
+            val t = qInv.multiply(m1.subtract(m2)).mod(p)
+            val recombined = m2.add(t.multiply(q)).mod(n)
             compared++
             if (direct != recombined) mismatches++
         }
