@@ -1,5 +1,6 @@
 /* تطبيق اللُّغَارِيَاضِيَّات البِنْيَوِيَّة — منطق العميل
-   المترجم: تحويل كلمة-بكلمة عبر المعجم + إعادة ترتيب الصفات + حسم العم/الخال بالسياق.
+   المترجم: تحويل كلمة-بكلمة عبر المعجم + إعادة ترتيب الصفات (حتى المتكدّسة، مع اتفاق
+   الجنس والتعريف) + النفي والاستفهام والعطف + حسم العم/الخال بالسياق.
    (نسخة ويب تعليمية من منطق experiments/sentence_translation.py) */
 "use strict";
 
@@ -9,6 +10,7 @@ let direction = "en_ar"; // en_ar | ar_en
 
 /* ---------------- التطبيع العربي (مبسّط ومعلن) ---------------- */
 function normAr(t) {
+  t = t.replace(/اً/g, "").replace(/ًا/g, ""); // ألف التنوين قبل نزع الحركات: سريعًا -> سريع
   t = t.replace(/[\u064b-\u0652\u0670]/g, "");
   t = t.replace(/[أإآ]/g, "ا").replace(/ى/g, "ي");
   for (const p of ["بال", "وال"]) {
@@ -31,6 +33,8 @@ function tokenizeAr(text) {
 let EN2AR = {}, AR2EN = {}, EN_NOUN = new Set(), EN_VERB = new Set(), EN_ADJ = new Set();
 let AR_NOUN = new Set(), AR_VERB = new Set(), AR_ADJ = new Set();
 let PLACES_EN = [], PLACES_AR = [], TIMES_EN = [], TIMES_AR = [];
+let EN_BASE2AR3 = {}, AR_VERB_FEM = {}, AR_VERB_I = {}, AR_VERB_WE = {}, AR_VERB_THEY = {}, AR_ADJ_FEM = {};
+let AR_FEM_NOUN = new Set();
 
 function buildMaps() {
   for (const c of DATA.concepts) {
@@ -50,6 +54,28 @@ function buildMaps() {
   PLACES_AR = DATA.places.map(p => tokenizeAr(p[1]).map(normAr));
   TIMES_EN = DATA.times.map(p => tokenizeEn(p[0]));
   TIMES_AR = DATA.times.map(p => tokenizeAr(p[1]).map(normAr));
+
+  // صيغ مشتقة للمعجم المغلق: جذور الأفعال وصيغها بحسب الفاعل، ومؤنث الصفات والأسماء
+  EN_BASE2AR3 = {};
+  for (const v3 of EN_VERB) EN_BASE2AR3[enBase(v3)] = EN2AR[v3];
+  AR_FEM_NOUN = new Set();
+  AR_ADJ_FEM = {};
+  for (const c of DATA.concepts) {
+    if (c.pos === "noun" && isFemEn(c.en)) AR_FEM_NOUN.add(c.ar_norm);
+    if (c.pos === "adj") {
+      const f = COLOR_FEM[c.en] || femForm(c.ar);
+      AR_ADJ_FEM[normAr(f)] = c.en;
+    }
+  }
+  AR_VERB_FEM = {}; AR_VERB_I = {}; AR_VERB_WE = {}; AR_VERB_THEY = {};
+  for (const v3 of EN_VERB) {
+    const ar = EN2AR[v3];
+    if (!ar) continue;
+    AR_VERB_FEM[normAr(conjArVerb(ar, "she"))] = v3;
+    AR_VERB_I[normAr(conjArVerb(ar, "i"))] = v3;
+    AR_VERB_WE[normAr(conjArVerb(ar, "we"))] = v3;
+    AR_VERB_THEY[normAr(conjArVerb(ar, "they"))] = v3;
+  }
 }
 
 function matchPhrase(tokens, i, phrases) {
@@ -61,73 +87,367 @@ function matchPhrase(tokens, i, phrases) {
 }
 const defAr = (en) => "ال" + EN2AR[en];
 
+/* ---------------- صرفٌ خفيف للمعجم المغلق ---------------- */
+const COLOR_FEM = { red: "حمراء", blue: "زرقاء", green: "خضراء", white: "بيضاء", black: "سوداء", yellow: "صفراء" };
+const FEM_EXTRA = new Set(["sun", "sky", "eye", "hand", "foot", "mother", "sister"]);
+function isFemEn(en) {
+  const ar = EN2AR[en] || "";
+  return ar.endsWith("ة") || FEM_EXTRA.has(en);
+}
+function femForm(arBase) { // كبير -> كبيرة، بطيء -> بطيئة
+  return arBase.endsWith("ء") ? arBase.slice(0, -1) + "ئة" : arBase + "ة";
+}
+function arAdjForm(enAdj, fem) {
+  if (fem && COLOR_FEM[enAdj]) return COLOR_FEM[enAdj];
+  const base = EN2AR[enAdj] || enAdj;
+  return fem ? femForm(base) : base;
+}
+function enBase(v3) {
+  if (/(s|x|z|ch|sh)es$/.test(v3)) return v3.slice(0, -2);
+  if (/[^aeiou]ies$/.test(v3)) return v3.slice(0, -3) + "y";
+  if (/[^aeiou]s$/.test(v3) && v3.length > 2) return v3.slice(0, -1);
+  return v3;
+}
+function en3sg(base) {
+  if (/(s|x|z|ch|sh)$/.test(base)) return base + "es";
+  if (/[^aeiou]y$/.test(base)) return base.slice(0, -1) + "ies";
+  return base + "s";
+}
+const PRON_EN2AR = { i: "أنا", you: "أنت", he: "هو", she: "هي", we: "نحن", they: "هم", it: "هو" };
+const PERSON_OF_PRON = { i: "i", you: "you", he: "he", she: "she", we: "we", they: "they", it: "he" };
+function conjArVerb(arVerb3sg, person) {
+  if (!arVerb3sg) return arVerb3sg;
+  const st = arVerb3sg.startsWith("ي") ? arVerb3sg.slice(1) : arVerb3sg;
+  switch (person) {
+    case "i": return st.startsWith("أ") ? "آ" + st.slice(1) : "أ" + st;
+    case "you": case "she": return "ت" + st;
+    case "we": return "ن" + st;
+    case "they": return "ي" + (st.endsWith("ي") || st.endsWith("ى") ? st.slice(0, -1) : st) + "ون";
+    default: return arVerb3sg; // he
+  }
+}
+function laisaFor(person) {
+  return { i: "لست", you: "لست", he: "ليس", she: "ليست", we: "لسنا", they: "ليسوا" }[person] || "ليس";
+}
+function accAdj(enAdj, fem) { // صفةٌ منصوبةٌ بعد ليس
+  if (COLOR_FEM[enAdj]) return COLOR_FEM[enAdj]; // أحمرَ تُكتب أحمر في الرسم بلا تنوين
+  const base = arAdjForm(enAdj, fem);
+  return fem ? base + "ً" : base + "ًا";
+}
+const enCopula = (p) => p === "i" ? "am" : (p === "you" || p === "we" || p === "they" ? "are" : "is");
+const enAuxDo = (p) => (p === "he" || p === "she") ? "does" : "do";
+const HAL = normAr("هل"), LA = normAr("لا"), LAM = normAr("لم");
+const LAISA_FORMS = ["ليس", "ليست", "لست", "لسنا", "ليسوا"].map(normAr);
+function laisaEn(tokNorm, person) { // tokNorm بعد التطبيع ("لسنا" تصبح "لس")
+  if (tokNorm === normAr("ليست") || tokNorm === normAr("ليس")) return ["is", "not"];
+  if (tokNorm === normAr("لسنا") || tokNorm === normAr("ليسوا")) return ["are", "not"];
+  if (person === "i") return ["am", "not"];
+  if (person === "he" || person === "she") return ["is", "not"];
+  return ["are", "not"];
+}
+function arVerbEn(tokNorm) {
+  if (AR_VERB.has(tokNorm)) return AR2EN[tokNorm];
+  return AR_VERB_FEM[tokNorm] || AR_VERB_I[tokNorm] || AR_VERB_WE[tokNorm] || AR_VERB_THEY[tokNorm] || null;
+}
+function adjEnOf(tokNorm) {
+  if (!tokNorm) return null;
+  return AR_ADJ_FEM[tokNorm] || (AR_ADJ.has(tokNorm) ? AR2EN[tokNorm] : null);
+}
+
+/* ---------------- عبارات اسمية (EN) ---------------- */
+function parseEnNP(t, i) {
+  let j = i, def = false;
+  if (t[j] === "the") { def = true; j++; }
+  else if (t[j] === "a" || t[j] === "an") { j++; }
+  const adjs = [];
+  while (EN_ADJ.has(t[j])) { adjs.push(t[j]); j++; }
+  if (EN_NOUN.has(t[j])) return { noun: t[j], adjs, def, next: j + 1 };
+  return null;
+}
+function renderArNP(np) {
+  const fem = isFemEn(np.noun);
+  const parts = [np.def ? "ال" + EN2AR[np.noun] : EN2AR[np.noun]];
+  for (let k = np.adjs.length - 1; k >= 0; k--) {
+    const a = arAdjForm(np.adjs[k], fem);
+    parts.push(np.def ? "ال" + a : a);
+  }
+  return parts;
+}
+function subjectPersonEn(np) { return np && isFemEn(np.noun) ? "she" : "he"; }
+function parseEnSubject(t, j) {
+  if (PRON_EN2AR[t[j]]) {
+    return { tokens: [PRON_EN2AR[t[j]]], person: PERSON_OF_PRON[t[j]], fem: t[j] === "she", next: j + 1 };
+  }
+  const np = parseEnNP(t, j);
+  if (!np) return null;
+  return { tokens: renderArNP(np), person: subjectPersonEn(np), fem: isFemEn(np.noun), next: np.next };
+}
+
+/* ---------------- أسئلة EN -> AR ---------------- */
+const WH_EN2AR = { where: "أين", when: "متى", why: "لماذا", how: "كيف", what: "ماذا", who: "من" };
+function tryParseQuestionEn(t) {
+  const t0 = t[0];
+  const negWord = (aux) => aux === "did" ? "لم" : "لا";
+  if (t0 === "who") {
+    if (EN_VERB.has(t[1])) return { prefix: ["من", EN2AR[t[1]]], next: 2, person: "he", fem: false };
+    if (t[1] === "is" && EN_ADJ.has(t[2])) return { prefix: ["من", arAdjForm(t[2], false)], next: 3, person: "he", fem: false };
+    return null;
+  }
+  if (WH_EN2AR[t0]) {
+    const wh = WH_EN2AR[t0];
+    const aux = t[1];
+    if (aux === "is" || aux === "are") {
+      const s = parseEnSubject(t, 2);
+      if (!s) return null;
+      return { prefix: [wh, ...s.tokens], next: s.next, person: s.person, fem: s.fem };
+    }
+    if (aux === "does" || aux === "do" || aux === "did") {
+      let j = 2, neg = false;
+      if (t[j] === "not") { neg = true; j++; }
+      const s = parseEnSubject(t, j);
+      if (!s) return null;
+      if (!EN_BASE2AR3[t[s.next]]) return null;
+      const v = conjArVerb(EN_BASE2AR3[t[s.next]], s.person);
+      const prefix = neg ? [wh, negWord(aux), v, ...s.tokens] : [wh, v, ...s.tokens];
+      return { prefix, next: s.next + 1, person: s.person, fem: s.fem };
+    }
+    return null;
+  }
+  if (t0 === "does" || t0 === "do" || t0 === "did") {
+    let j = 1, neg = false;
+    if (t[j] === "not") { neg = true; j++; }
+    const s = parseEnSubject(t, j);
+    if (!s) return null;
+    if (!EN_BASE2AR3[t[s.next]]) return null;
+    const v = conjArVerb(EN_BASE2AR3[t[s.next]], s.person);
+    const prefix = neg ? ["هل", negWord(t0), v, ...s.tokens] : ["هل", v, ...s.tokens];
+    return { prefix, next: s.next + 1, person: s.person, fem: s.fem };
+  }
+  if (t0 === "is" || t0 === "are") {
+    let j = 1, neg = false;
+    if (t[j] === "not") { neg = true; j++; }
+    const s = parseEnSubject(t, j);
+    if (!s) return null;
+    if (neg && EN_ADJ.has(t[s.next])) {
+      return { prefix: ["هل", ...s.tokens, laisaFor(s.person), accAdj(t[s.next], s.fem)], next: s.next + 1, person: s.person, fem: s.fem };
+    }
+    return { prefix: ["هل", ...s.tokens], next: s.next, person: s.person, fem: s.fem };
+  }
+  return null;
+}
+
 /* ---------------- الترجمة EN -> AR ---------------- */
 function translateEnAr(text) {
-  const tokens = tokenizeEn(text);
+  const EXPAND = { doesnt: ["does", "not"], dont: ["do", "not"], didnt: ["did", "not"], isnt: ["is", "not"], arent: ["are", "not"] };
+  const tokens = tokenizeEn(text).flatMap(tk => EXPAND[tk] || [tk]);
   const notes = [], unknown = [];
   let ambiguous = false;
   const out = [];
+  let lastPerson = "he", lastFem = false, pendingWa = false;
+  const push = (...ws) => {
+    for (let w of ws) {
+      if (pendingWa) { w = "و" + w; pendingWa = false; }
+      out.push(w);
+    }
+  };
+  let isQuestion = /[?؟]/.test(text);
   let i = 0;
 
   const hasUncle = tokens.includes("uncle");
   const side = tokens.includes("mother") ? "mother" : (tokens.includes("father") ? "father" : null);
-  if (hasUncle && tokens.includes("brother")) {
+
+  const q = tryParseQuestionEn(tokens);
+  if (q) {
+    push(...q.prefix);
+    lastPerson = q.person; lastFem = q.fem; i = q.next; isQuestion = true;
+  } else if (hasUncle && tokens.includes("brother")) {
     if (!side) ambiguous = true;
     const s = side || "father";
-    out.push(s === "mother" ? "الخال" : "العم", "هو", "أخ", defAr(s));
-    // أكمل بقية الجملة (مكان/زمان...) بعد كلمة الأب/الأم
+    push(s === "mother" ? "الخال" : "العم", "هو", "أخ", defAr(s));
     const sideIdx = Math.max(tokens.indexOf("father"), tokens.indexOf("mother"));
     i = sideIdx >= 0 ? sideIdx + 1 : tokens.length;
     if (!side) i = tokens.length;
+    lastPerson = "he";
   }
 
   while (i < tokens.length) {
     const tok = tokens[i];
-    // عبارات مكان/زمان
     let p = matchPhrase(tokens, i, PLACES_EN);
-    if (p >= 0) { out.push(...DATA.places[p][1].split(" ")); i += PLACES_EN[p].length; continue; }
+    if (p >= 0) { push(...DATA.places[p][1].split(" ")); i += PLACES_EN[p].length; continue; }
     p = matchPhrase(tokens, i, TIMES_EN);
-    if (p >= 0) { out.push(...DATA.times[p][1].split(" ")); i += TIMES_EN[p].length; continue; }
+    if (p >= 0) { push(...DATA.times[p][1].split(" ")); i += TIMES_EN[p].length; continue; }
 
-    // there is a ...
-    if (i === 0 && tok === "there" && tokens[1] === "is" && (tokens[2] === "a" || tokens[2] === "an")) {
-      out.push("يوجد"); i += 3; continue;
+    if (i === 0 && out.length === 0 && tok === "there" && tokens[1] === "is" && (tokens[2] === "a" || tokens[2] === "an")) {
+      push("يوجد"); i += 3; continue;
     }
-    // the + ADJ + NOUN
-    if (tok === "the" && EN_ADJ.has(tokens[i + 1]) && EN_NOUN.has(tokens[i + 2])) {
-      out.push(defAr(tokens[i + 2]), EN2AR[tokens[i + 1]]); i += 3; continue;
+    // عبارة اسمية: (the|a)? ADJ* NOUN — صفات متكدّسة تُعكس وتُتّفق
+    const np = parseEnNP(tokens, i);
+    if (np) {
+      push(...renderArNP(np));
+      lastPerson = subjectPersonEn(np);
+      lastFem = isFemEn(np.noun);
+      i = np.next; continue;
     }
-    // ADJ + NOUN (أسلوب المدونة) بدون the
-    if (EN_ADJ.has(tok) && EN_NOUN.has(tokens[i + 1])) {
-      out.push(EN2AR[tokens[i + 1]], EN2AR[tok]); i += 2; continue;
-    }
-    // uncle مفرد
     if (tok === "uncle") {
       if (!side) ambiguous = true;
-      out.push(side === "mother" ? "الخال" : "العم"); i++; continue;
+      push(side === "mother" ? "الخال" : "العم");
+      lastPerson = "he"; lastFem = false; i++; continue;
     }
-    // the + NOUN
-    if (tok === "the" && EN_NOUN.has(tokens[i + 1])) {
-      out.push(defAr(tokens[i + 1])); i += 2; continue;
+    if (PRON_EN2AR[tok]) {
+      push(PRON_EN2AR[tok]);
+      lastPerson = PERSON_OF_PRON[tok];
+      lastFem = tok === "she"; i++; continue;
     }
-    if (tok === "the" || tok === "a" || tok === "an") { i++; continue; }
-    // is + ADJ : رابطة اسمية تُحذف عربيًا
-    if (tok === "is" && EN_ADJ.has(tokens[i + 1])) { i++; continue; }
+    if (tok === "and") { pendingWa = true; i++; continue; }
 
-    if (EN_NOUN.has(tok) || EN_VERB.has(tok) || EN_ADJ.has(tok)) {
-      out.push(EN2AR[tok]); i++; continue;
+    // نفي فعلي: does/do/did not + BASE
+    if ((tok === "does" || tok === "do" || tok === "did") && tokens[i + 1] === "not" && EN_BASE2AR3[tokens[i + 2]]) {
+      push(tok === "did" ? "لم" : "لا", conjArVerb(EN_BASE2AR3[tokens[i + 2]], lastPerson));
+      i += 3; continue;
     }
+    // نفي اسمي: is/are not + ADJ
+    if ((tok === "is" || tok === "are") && tokens[i + 1] === "not" && EN_ADJ.has(tokens[i + 2])) {
+      push(laisaFor(lastPerson), accAdj(tokens[i + 2], lastFem));
+      i += 3; continue;
+    }
+    if ((tok === "is" || tok === "are") && tokens[i + 1] === "not") { push(laisaFor(lastPerson)); i += 2; continue; }
+    // رابطة اسمية صامتة: تُحذف عربيًا (الجملة الاسمية بلا فعل)
+    if (tok === "is" || tok === "are") { i++; continue; }
+    // مساعدات أسئلة لم تُحلَّ لاحقًا في المسار العام: تُحذف والفعل يأتي بصيغته
+    if (tok === "does" || tok === "do" || tok === "did") { i++; continue; }
+    if (tok === "not") { push("لا"); i++; continue; }
+    if (WH_EN2AR[tok]) { push(WH_EN2AR[tok]); isQuestion = true; i++; continue; }
+
+    if (EN_VERB.has(tok)) { push(conjArVerb(EN2AR[tok], lastPerson)); i++; continue; }
+    if (EN_BASE2AR3[tok]) { push(conjArVerb(EN_BASE2AR3[tok], lastPerson)); i++; continue; }
+    if (EN_ADJ.has(tok)) { push(arAdjForm(tok, lastFem)); i++; continue; }
+
     const fn = (DATA.fn_en2ar || {})[tok];
-    if (fn !== undefined) { if (fn) out.push(fn); i++; continue; }
-    if (tok === "brother") { out.push("أخ"); i++; continue; }
+    if (fn !== undefined) { if (fn) push(fn); i++; continue; }
+    if (tok === "brother") { push("أخ"); i++; continue; }
+    if (tok === "the" || tok === "a" || tok === "an") { i++; continue; }
 
-    out.push(tok); unknown.push(tok); i++;
+    push(tok); unknown.push(tok); i++;
   }
 
   if (ambiguous) notes.push("تنبيه غموض: «uncle» لا تحدّد الجملةُ جهةَ القرابة (عمّ أم خال)؛ عُرضت الصيغة الافتراضية مع تعليم الغموض بدل إخفائه.");
   if (hasUncle && side) notes.push(`حُسمت جهة القرابة من السياق («${side}») فاختير ${side === "mother" ? "«خال»" : "«عم»"}.`);
   if (unknown.length) notes.push("كلمات خارج المعجم نُقلت كما هي: " + unknown.join("، "));
-  return { text: out.join(" "), notes };
+  return { text: out.join(" ") + (isQuestion && out.length ? "؟" : ""), notes };
+}
+
+/* ---------------- عبارات اسمية (AR) ---------------- */
+function parseArNP(raw, tokens, i) {
+  if (!AR_NOUN.has(tokens[i])) return null;
+  const adjs = [];
+  let j = i + 1;
+  while (j < tokens.length && (AR_ADJ.has(tokens[j]) || AR_ADJ_FEM[tokens[j]])) {
+    adjs.push(AR_ADJ_FEM[tokens[j]] || AR2EN[tokens[j]]);
+    j++;
+  }
+  const r = raw[i];
+  const def = r.startsWith("ال") || r.startsWith("وال");
+  return { en: AR2EN[tokens[i]], adjs, def, next: j, fem: AR_FEM_NOUN.has(tokens[i]) };
+}
+function renderEnNP(np, bare) {
+  const parts = [];
+  if (!bare) parts.push("the");
+  for (let k = np.adjs.length - 1; k >= 0; k--) parts.push(np.adjs[k]);
+  parts.push(np.en);
+  return parts;
+}
+const AR_PRON_EN = { "انا": "i", "انت": "you", "هو": "he", "هي": "she", "نحن": "we", "هم": "they" };
+function parseArSubject(raw, tokens, j) {
+  if (AR_PRON_EN[tokens[j]]) {
+    return { tokens: [AR_PRON_EN[tokens[j]]], person: AR_PRON_EN[tokens[j]], next: j + 1, np: null };
+  }
+  const np = parseArNP(raw, tokens, j);
+  if (!np) return null;
+  return { tokens: renderEnNP(np, !np.def), person: np.fem ? "she" : "he", next: np.next, np };
+}
+function verbEnForPerson(v3, person) {
+  return (person === "i" || person === "you" || person === "we" || person === "they") ? enBase(v3) : v3;
+}
+
+/* ---------------- أسئلة AR -> EN ---------------- */
+const AR_WH = {};
+for (const [arW, enW] of [["أين", "where"], ["متى", "when"], ["لماذا", "why"], ["كيف", "how"], ["ماذا", "what"], ["من", "who"]]) {
+  AR_WH[normAr(arW)] = enW;
+}
+function tryParseQuestionAr(raw, tokens) {
+  const t0 = tokens[0];
+  const verbAt = (j) => arVerbEn(tokens[j]);
+
+  if (t0 === HAL) {
+    let j = 1, neg = null;
+    if (tokens[j] === LA) { neg = "لا"; j++; }
+    else if (tokens[j] === LAM) { neg = "did"; j++; }
+    const v = verbAt(j);
+    if (v) { // هل + (نفي) + فعل + فاعل
+      const s = parseArSubject(raw, tokens, j + 1);
+      if (!s) return null;
+      const aux = neg === "did" ? "did" : enAuxDo(s.person);
+      const prefix = neg ? [aux, ...s.tokens, "not", enBase(v)] : [aux, ...s.tokens, enBase(v)];
+      return { prefix, next: s.next, person: s.person };
+    }
+    const s = parseArSubject(raw, tokens, j);
+    if (!s) return null;
+    let k = s.next;
+    if (tokens[k] === LA || tokens[k] === LAM) { // فاعل + نفي + فعل
+      const vv = verbAt(k + 1);
+      if (vv) {
+        const aux = tokens[k] === LAM ? "did" : enAuxDo(s.person);
+        return { prefix: [aux, ...s.tokens, "not", enBase(vv)], next: k + 2, person: s.person };
+      }
+    }
+    if (LAISA_FORMS.includes(tokens[k])) { // فاعل + ليس + صفة
+      const a = adjEnOf(tokens[k + 1]);
+      if (a) return { prefix: [enCopula(s.person), ...s.tokens, "not", a], next: k + 2, person: s.person };
+      return { prefix: [enCopula(s.person), ...s.tokens, "not"], next: k + 1, person: s.person };
+    }
+    const v2 = verbAt(k); // فاعل + فعل (ترتيب عربي SVO في سؤال)
+    if (v2) return { prefix: [enAuxDo(s.person), ...s.tokens, enBase(v2)], next: k + 1, person: s.person };
+    // خبرٌ مفرَد: آخر صفةٍ التهمتها العبارة الاسمية قد تكون خبرًا ("هل القط كبير؟")
+    if (s.np && s.np.adjs.length && k >= tokens.length) {
+      const adjs = [...s.np.adjs];
+      const pred = adjs.pop();
+      const subjToks = renderEnNP({ ...s.np, adjs }, !s.np.def);
+      return { prefix: [enCopula(s.person), ...subjToks, pred], next: k, person: s.person };
+    }
+    return { prefix: [enCopula(s.person), ...s.tokens], next: k, person: s.person };
+  }
+
+  const whEn = AR_WH[t0];
+  if (whEn) {
+    if (whEn === "who") {
+      const v = verbAt(1);
+      if (v) return { prefix: ["who", en3sg(enBase(v))], next: 2, person: "he" };
+      if (AR_PRON_EN[tokens[1]] && adjEnOf(tokens[2])) {
+        return { prefix: ["who", "is", adjEnOf(tokens[2])], next: 3, person: "he" };
+      }
+      const a = adjEnOf(tokens[1]);
+      if (a) return { prefix: ["who", "is", a], next: 2, person: "he" };
+      return null;
+    }
+    let j = 1, neg = null;
+    if (tokens[j] === LA) { neg = "لا"; j++; }
+    else if (tokens[j] === LAM) { neg = "did"; j++; }
+    const v = verbAt(j);
+    if (v) { // أين/ماذا... + فعل + فاعل
+      const s = parseArSubject(raw, tokens, j + 1);
+      if (!s) return null;
+      const aux = neg === "did" ? "did" : enAuxDo(s.person);
+      const prefix = neg ? [whEn, aux, ...s.tokens, "not", enBase(v)] : [whEn, aux, ...s.tokens, enBase(v)];
+      return { prefix, next: s.next, person: s.person };
+    }
+    if (!neg) { // أين/متى... + فاعل (رابطة محذوفة)
+      const s = parseArSubject(raw, tokens, j);
+      if (!s) return null;
+      return { prefix: [whEn, enCopula(s.person), ...s.tokens], next: s.next, person: s.person };
+    }
+    return null;
+  }
+  return null;
 }
 
 /* ---------------- الترجمة AR -> EN ---------------- */
@@ -137,6 +457,9 @@ function translateArEn(text) {
   const tokens = raw.map(normAr);
   const notes = [], unknown = [];
   const out = [];
+  let bareNext = false; // بعد يوجد: الاسم بلا the
+  let lastPerson = "he";
+  let isQuestion = /[?؟]/.test(text);
   let i = 0;
   const AM = normAr("عم"), KHAL = normAr("خال"), AKH = normAr("أخ");
   const AB = normAr("أب"), OM = normAr("أم");
@@ -151,40 +474,88 @@ function translateArEn(text) {
     i = sideIdx >= 0 ? sideIdx + 1 : tokens.length;
   }
 
-  let bareNext = false; // بعد يوجد: الاسم بلا the
-  while (i < tokens.length) {
-    const tok = tokens[i];
-    let p = matchPhrase(tokens, i, PLACES_AR);
-    if (p >= 0) { out.push(...DATA.places[p][0].split(" ")); i += PLACES_AR[p].length; bareNext = false; continue; }
-    p = matchPhrase(tokens, i, TIMES_AR);
-    if (p >= 0) { out.push(...DATA.times[p][0].split(" ")); i += TIMES_AR[p].length; bareNext = false; continue; }
+  if (i === 0) {
+    const q = tryParseQuestionAr(raw, tokens);
+    if (q) {
+      out.push(...q.prefix);
+      lastPerson = q.person; i = q.next; isQuestion = true; bareNext = false;
+    }
+  }
 
-    if (tok === YUJAD && i === 0) { out.push("there", "is", "a"); bareNext = true; i++; continue; }
-    // NOUN + ADJ
-    if (AR_NOUN.has(tok) && AR_ADJ.has(tokens[i + 1])) {
-      const nounEn = AR2EN[tok], adjEn = AR2EN[tokens[i + 1]];
-      if (bareNext) out.push(adjEn, nounEn); else out.push("the", adjEn, nounEn);
+  while (i < tokens.length) {
+    let tok = tokens[i];
+    // عطف الواو: ملتصقةً ببداية الكلمة التالية أو مستقلة
+    if (raw[i] === "و") { out.push("and"); bareNext = false; i++; continue; }
+    if (raw[i].length > 1 && raw[i].startsWith("و")) {
+      const stripped = normAr(raw[i].slice(1));
+      if (AR_NOUN.has(stripped) || arVerbEn(stripped) || AR_ADJ.has(stripped) || AR_ADJ_FEM[stripped] || AR_PRON_EN[stripped]) {
+        out.push("and");
+        tok = stripped;
+      }
+    }
+
+    if (tok === tokens[i]) {
+      let p = matchPhrase(tokens, i, PLACES_AR);
+      if (p >= 0) { out.push(...DATA.places[p][0].split(" ")); i += PLACES_AR[p].length; bareNext = false; continue; }
+      p = matchPhrase(tokens, i, TIMES_AR);
+      if (p >= 0) { out.push(...DATA.times[p][0].split(" ")); i += TIMES_AR[p].length; bareNext = false; continue; }
+    }
+
+    if (tok === YUJAD && i === 0 && out.length === 0) { out.push("there", "is", "a"); bareNext = true; i++; continue; }
+
+    // نفي فعلي: لا/لم + فعل
+    if ((tok === LA || tok === LAM) && arVerbEn(tokens[i + 1])) {
+      const vEn = arVerbEn(tokens[i + 1]);
+      const aux = tok === LAM ? "did" : enAuxDo(lastPerson);
+      out.push(aux, "not", enBase(vEn));
       bareNext = false; i += 2; continue;
+    }
+    // نفي اسمي: ليس/ليست/لست/لسنا/ليسوا + صفة
+    if (LAISA_FORMS.includes(tok)) {
+      out.push(...laisaEn(tok, lastPerson));
+      bareNext = false; i++;
+      const a = adjEnOf(tokens[i]);
+      if (a) { out.push(a); i++; }
+      continue;
+    }
+    // ضمير (مع رابطةٍ صريحةٍ عند الحاجة)
+    if (AR_PRON_EN[tok]) {
+      const person = AR_PRON_EN[tok];
+      out.push(person);
+      lastPerson = person; bareNext = false;
+      const a = adjEnOf(tokens[i + 1]);
+      if (a) { out.push(enCopula(person), a); i += 2; }
+      else if (tokens[i + 1] && AR_NOUN.has(tokens[i + 1])) { out.push(enCopula(person)); i++; }
+      else i++;
+      continue;
+    }
+    // عبارة اسمية: NOUN + صفات متكدّسة (تُعكس)
+    if (tok === tokens[i]) {
+      const np = parseArNP(raw, tokens, i);
+      if (np) {
+        out.push(...renderEnNP(np, bareNext || !np.def));
+        lastPerson = np.fem ? "she" : "he";
+        bareNext = false; i = np.next; continue;
+      }
     }
     if (tok === AM || tok === KHAL) {
       out.push("uncle");
       notes.push("«عم/خال» تُرجمتا إلى uncle العام — الجهة لا تُحسم إلا بسياق إضافي.");
       bareNext = false; i++; continue;
     }
-    if (AR_NOUN.has(tok)) {
-      const en = AR2EN[tok];
-      if (bareNext) out.push(en); else out.push("the", en);
-      bareNext = false; i++; continue;
-    }
-    if (AR_VERB.has(tok)) { out.push(AR2EN[tok]); bareNext = false; i++; continue; }
-    if (AR_ADJ.has(tok)) { out.push(AR2EN[tok]); bareNext = false; i++; continue; }
+    const vEn = arVerbEn(tok);
+    if (vEn) { out.push(verbEnForPerson(vEn, lastPerson)); bareNext = false; i++; continue; }
+    const aEn = adjEnOf(tok);
+    if (aEn) { out.push(aEn); bareNext = false; i++; continue; }
     if (tok === normAr("على")) { out.push("on"); bareNext = false; i++; continue; }
     if (tok === normAr("إلى")) { out.push("to"); bareNext = false; i++; continue; }
+    if (tok === HAL) { isQuestion = true; bareNext = false; i++; continue; }
+    if (AR_WH[tok]) { out.push(AR_WH[tok]); isQuestion = true; bareNext = false; i++; continue; }
     if (AR_FN[tok]) { out.push(AR_FN[tok]); bareNext = false; i++; continue; }
     out.push(raw[i]); unknown.push(raw[i]); bareNext = false; i++;
   }
   if (unknown.length) notes.push("كلمات خارج المعجم نُقلت كما هي: " + unknown.join("، "));
-  return { text: out.join(" "), notes };
+  return { text: out.join(" ") + (isQuestion && out.length ? "?" : ""), notes };
 }
 
 /* ---------------- واجهة المترجم ---------------- */
@@ -194,10 +565,10 @@ function setDirection(dir) {
   $("dirArEn").classList.toggle("active", dir === "ar_en");
   if (dir === "en_ar") {
     $("inputLabel").textContent = "النص الإنجليزي";
-    $("inputText").placeholder = "the big cat runs fast in the garden today";
+    $("inputText").placeholder = "the big red car is not fast · where does the cat sleep?";
   } else {
     $("inputLabel").textContent = "النص العربي";
-    $("inputText").placeholder = "السلحفاة بطيء يمشي في الحديقة اليوم";
+    $("inputText").placeholder = "أين ينام القط اليوم؟ · الطالب لا يقرأ الكتاب الكبير";
   }
   $("outputText").textContent = "—";
   $("translatorNotes").hidden = true;

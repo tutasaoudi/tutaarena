@@ -61,7 +61,7 @@
     <div class="container">
       <div class="section-head">
         <h2>المترجم الفوري</h2>
-        <p>دالة تحويلٍ دلالية EN ↔ AR تعمل في متصفحك: تترجم الكلمات، تعيد ترتيب الصفات، وتحسم «عم/خال» بالسياق.</p>
+        <p>دالة تحويلٍ دلالية EN ↔ AR تعمل في متصفحك: تترجم الكلمات، تعيد ترتيب الصفات حتى المتكدّسة باتفاق الجنس والتعريف، وتفهم النفي والاستفهام والعطف، وتحسم «عم/خال» بالسياق.</p>
       </div>
 
       <div class="translator-card">
@@ -74,6 +74,16 @@
         <textarea id="inputText" rows="3" dir="auto" placeholder="the big cat runs fast in the garden today"></textarea>
 
         <div class="example-chips" id="exampleChips" aria-label="أمثلة جاهزة"></div>
+
+        <div class="example-chips" aria-label="أمثلة النفي والأسئلة والعطف والصفات المتكدّسة">
+          <button type="button" data-example="the big red car is not fast" data-dir="en_ar">the big red car is not fast</button>
+          <button type="button" data-example="where does the cat sleep today?" data-dir="en_ar">where does the cat sleep today?</button>
+          <button type="button" data-example="does the student read the big red book?" data-dir="en_ar">does the student read the big red book?</button>
+          <button type="button" data-example="the cat runs and the dog sleeps in the garden" data-dir="en_ar">the cat runs and the dog sleeps…</button>
+          <button type="button" data-example="أين ينام القط اليوم؟" data-dir="ar_en">أين ينام القط اليوم؟</button>
+          <button type="button" data-example="الطالب لا يقرأ الكتاب الكبير" data-dir="ar_en">الطالب لا يقرأ الكتاب الكبير</button>
+          <button type="button" data-example="هل السيارة الحمراء الكبيرة سريعة؟" data-dir="ar_en">هل السيارة الحمراء الكبيرة سريعة؟</button>
+        </div>
 
         <button type="button" id="translateBtn" class="btn btn-primary btn-wide">ترجم ⟵</button>
 
