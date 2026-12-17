@@ -90,6 +90,120 @@ object Certify {
         if (n < BigInteger.valueOf(3)) return false
         if (!n.testBit(0)) return false
         val sqrtN = NumberTheory.isqrt(n)
+        if (sqrtN.multiply(sqrtN) == n) return false
+        var d = BigInteger.valueOf(5)
+        var sign = 1
+        var guard = 0
+        while (guard < 1000) {
+            val jacobi = jacobi(d, n)
+            if (jacobi == -1) break
+            if (jacobi == 0) return false
+            d = d.abs().add(BigInteger.TWO).multiply(BigInteger.valueOf(sign.toLong()))
+            sign = -sign
+            guard++
+        }
+        if (guard >= 1000) return false
+        val q = BigInteger.ONE.subtract(d).divide(BigInteger.valueOf(4))
+        val nPlusOne = n.add(BigInteger.ONE)
+        var dd = nPlusOne
+        var s = 0
+        while (!dd.testBit(0)) {
+            dd = dd.shiftRight(1)
+            s++
+        }
+        // U_dd, V_dd via binary chain
+        var u = BigInteger.ONE
+        var v = BigInteger.ONE
+        var qk = q.mod(n)
+        for (bit in dd.bitLength() - 2 downTo 0) {
+            val u2 = u.multiply(v).mod(n)
+            val v2 = v.multiply(v).subtract(qk.shiftLeft(1)).mod(n)
+            u = u2
+            v = v2
+            qk = qk.multiply(qk).mod(n)
+            if (dd.testBit(bit)) {
+                val uNext = u.add(v)
+                val vNext = d.multiply(u).add(v)
+                u = half(uNext, n)
+                v = half(vNext, n)
+                qk = qk.multiply(q).mod(n)
+            }
+        }
+        if (u.signum() == 0) return true
+        if (v.signum() == 0) return true
+        for (r in 1 until s) {
+            v = v.multiply(v).subtract(qk.shiftLeft(1)).mod(n)
+            qk = qk.multiply(qk).mod(n)
+            if (v.signum() == 0) return true
+        }
+        return false
+    }
+
+    private fun half(value: BigInteger, n: BigInteger): BigInteger {
+        var x = value.mod(n)
+        if (x.testBit(0)) x = x.add(n)
+        return x.shiftRight(1).mod(n)
+    }
+
+    fun jacobi(a: BigInteger, n: BigInteger): Int {
+        if (n.signum() <= 0 || !n.testBit(0)) return 0
+        var x = a.mod(n)
+        var result = 1
+        var nn = n
+        while (x.signum() != 0) {
+            while (!x.testBit(0)) {
+                x = x.shiftRight(1)
+                val mod8 = nn.mod(BigInteger.valueOf(8)).toInt()
+                if (mod8 == 3 || mod8 == 5) result = -result
+            }
+            val t = x
+            x = nn
+            nn = t
+            if (x.mod(BigInteger.valueOf(4)) == BigInteger.valueOf(3) &&
+                nn.mod(BigInteger.valueOf(4)) == BigInteger.valueOf(3)
+            ) {
+                result = -result
+            }
+            x = x.mod(nn)
+        }
+        return if (nn == BigInteger.ONE) result else 0
+    }
+
+    /** Full certificate attempt for [n]. */
+    fun certify(n: BigInteger, budgetMs: Long = 6_000): Cert {
+        val started = System.currentTimeMillis()
+        if (n < BigInteger.TWO) {
+            return Cert(false, false, "out of domain", "n < 2", 0, 0)
+        }
+        if (n.bitLength() < 64) {
+            val ok = isPrime64(n.toLong())
+            return Cert(
+                ok, ok,
+                "deterministic (≤ 2^64, Sorenson–Webster bases)",
+                if (ok) "7 MR bases are a proof below 2^64" else "composite witness found",
+                7, System.currentTimeMillis() - started
+            )
+        }
+        // Pocklington: factor part of n−1 by trial division
+        val nMinusOne = n.subtract(BigInteger.ONE)
+        var rest = nMinusOne
+        var f = BigInteger.ONE
+        val provenPrimes = ArrayList<BigInteger>()
+        val limit = 1_000_000
+        for (p in NumberTheory.sieve(limit)) {
+            if (System.currentTimeMillis() - started > budgetMs) break
+            val big = BigInteger.valueOf(p.toLong())
+            if (rest.mod(big) == BigInteger.ZERO) {
+                var power = BigInteger.ONE
+                while (rest.mod(big) == BigInteger.ZERO) {
+                    rest = rest.divide(big)
+                    power = power.multiply(big)
+                }
+                f = f.multiply(power)
+                provenPrimes.add(big)
+            }
+        }
+        val sqrtN = NumberTheory.isqrt(n)
         if (f > sqrtN && provenPrimes.isNotEmpty()) {
             var checks = 0
             for (a in 2..60) {
