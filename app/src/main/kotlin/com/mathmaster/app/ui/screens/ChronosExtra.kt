@@ -476,6 +476,7 @@ fun CmveTab(n: BigInteger?, threads: Int) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var constants by remember { mutableStateOf<com.mathmaster.engine.RsaMath.Constants?>(null) }
+    var cross by remember { mutableStateOf<com.mathmaster.engine.CrossCheck.Result?>(null) }
     val scope = rememberCoroutineScope()
     SectionCard(title = "CMVE — تدقيق العوامل والأس العام λ(N)") {
         Text(
@@ -504,6 +505,15 @@ fun CmveTab(n: BigInteger?, threads: Int) {
                         if (productOk) com.mathmaster.engine.RsaMath.derive(p, q, BigInteger.valueOf(65537), 8_000) else null
                     }
                     constants = derived
+                    cross = if (derived != null) {
+                        kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.CrossCheck.crtAgreesWithDirect(
+                                modulus, p, q, derived.d, derived.dp, derived.dq, derived.qInv, samples = 6
+                            )
+                        }
+                    } else {
+                        null
+                    }
                     message = if (!productOk) "p · q ≠ N — لا يمكن المتابعة"
                     else if (derived == null) "p·q = N لكن λ غير قابل للاشتقاق (gcd(e, λ) ≠ 1)"
                     else "p · q = N ✓ · تحقق الأس على ${derived.basesPassed}/${derived.basesTested} قاعدة"
@@ -535,6 +545,10 @@ fun CmveTab(n: BigInteger?, threads: Int) {
             Text(c.pCert.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("شهادة q: ${c.qCert.method}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
             Text(c.qCert.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            cross?.let { verdict ->
+                Spacer(Modifier.height(4.dp))
+                KeyValue("تحقق بطريقتين", if (verdict.ok) "✓ ${verdict.detail}" else "✗ ${verdict.detail}")
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 "ملاحظة أمانة: Baillie–PSW احتمالي وليس برهاناً؛ Pocklington برهان حتمي عند تحقق F > √n.",
