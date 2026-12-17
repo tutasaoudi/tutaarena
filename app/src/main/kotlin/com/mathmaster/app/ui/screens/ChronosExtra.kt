@@ -543,4 +543,80 @@ fun CmveTab(n: BigInteger?, threads: Int) {
             )
         }
     }
+
+    SectionCard(title = "λ(N) ← العاملان (اختبار النعومة)") {
+        var smooth by remember { mutableStateOf<com.mathmaster.engine.LambdaAttack.SmoothFit?>(null) }
+        var recL by remember { mutableStateOf<com.mathmaster.engine.LambdaAttack.Recovery?>(null) }
+        var recP by remember { mutableStateOf<com.mathmaster.engine.LambdaAttack.Recovery?>(null) }
+        var running by remember { mutableStateOf(false) }
+        val scope2 = rememberCoroutineScope()
+        Text(
+            "λ(N) = lcm(p−1, q−1) عدد زوجي وعادةً سلس: عواملُه الأولية صغيرة، فيُحلل في أجزاء من الثانية على الهاتف. " +
+                "وهذا بالضبط سبب ما يبدو «تحليلاً خارقاً»: العدد المحلَّل هو λ لا N. ومن يملك λ يستعيد p و q فوراً لأن p−1 و q−1 قاسمان لـλ.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        Button(
+            enabled = constants != null && n != null && !running,
+            onClick = {
+                val c = constants
+                val modulus = n
+                if (c != null && modulus != null) {
+                    running = true
+                    scope2.launch {
+                        val fit = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.LambdaAttack.factorSmooth(c.lambda, 8_000)
+                        }
+                        val rl = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.LambdaAttack.fromLambda(modulus, c.lambda, 6_000)
+                        }
+                        val rp = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.LambdaAttack.fromPhi(modulus, c.phi)
+                        }
+                        smooth = fit
+                        recL = rl
+                        recP = rp
+                        running = false
+                    }
+                }
+            }
+        ) { Text(if (running) "…" else "حلّل λ(N) واستعد p, q") }
+        val fit = smooth
+        if (fit != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "λ = ${com.mathmaster.engine.LambdaAttack.render(fit)}",
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+            )
+            KeyValue("عوامل متميزة", "${fit.distinctPrimes}")
+            KeyValue("أكبر عامل أولي", "${fit.largestBits} بت")
+            KeyValue("زمن التحليل", "${fit.millis} ms")
+            KeyValue("الوسيلة", fit.method)
+            Text(fit.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        recL?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text("من λ: ${r.method}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("قواسم فُحصت", "${r.candidates}")
+            KeyValue("الزمن", "${r.millis} ms")
+            r.p?.let { KeyValue("p", it.toString()) }
+            r.q?.let { KeyValue("q", it.toString()) }
+            KeyValue("p·q = N", if (r.success) "✓" else "✗")
+        }
+        recP?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text("من φ: ${r.method}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("الزمن", "${r.millis} ms")
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "حدّ الأمانة: هذه الطرق تبدأ من λ أو φ، وهما سرّان من المفتاح؛ استخراجهما من N وحدها يعادل تحليل N. " +
+                "أما N نفسه (195 بت) فمحرّك HGS يصرّح بأنه لا يحلله على الهاتف.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
