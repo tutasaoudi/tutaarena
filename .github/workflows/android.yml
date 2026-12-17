@@ -101,3 +101,20 @@ jobs:
             --title "Math Master – latest APK" \
             --notes "Signed (debug key) installable build from commit ${GITHUB_SHA}." \
             --latest
+
+      # The sandbox that prepares the delivery cannot reach release-assets.githubusercontent.com,
+      # so the APK is mirrored into dist/ on the branch as a transport.
+      - name: Mirror APK into the repository
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/app-release.apk
+          cp app/build/outputs/apk/debug/*.apk dist/app-debug.apk
+          git config user.email "ci@mathmaster.app"
+          git config user.name "Math Master CI"
+          git add dist
+          if git diff --cached --quiet; then
+            echo "APK unchanged"
+          else
+            git commit -m "chore(ci): mirror APK build [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

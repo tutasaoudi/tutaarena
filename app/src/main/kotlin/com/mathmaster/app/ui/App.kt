@@ -1,6 +1,7 @@
 package com.mathmaster.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Numbers
@@ -56,6 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mathmaster.app.ui.screens.AboutScreen
+import com.mathmaster.app.ui.screens.Credits
+import com.mathmaster.app.ui.screens.NumbersScreen
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -96,6 +101,8 @@ object Routes {
     const val SYSTEMS = "systems"
     const val HISTORY = "history"
     const val GRAPH3D = "graph3d"
+    const val NUMBERS = "numbers"
+    const val ABOUT = "about"
 }
 
 @Composable
@@ -128,6 +135,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 composable(Routes.ODE) { OdeScreen(vm, back) }
                 composable(Routes.STATISTICS) { StatisticsScreen(vm, back) }
                 composable(Routes.TRANSFORMS) { TransformsScreen(vm, back) }
+                composable(Routes.NUMBERS) { NumbersScreen(vm, back) }
+                composable(Routes.ABOUT) { AboutScreen(back) }
                 composable(Routes.HISTORY) { HistoryScreen(vm, back) }
             }
         }
@@ -151,12 +160,14 @@ private val SECTIONS = listOf(
     Section(Routes.LINALG, "sec_linalg", Icons.Filled.GridOn, Color(0xFF2E7D6B)),
     Section(Routes.GEOMETRY, "sec_geometry", Icons.Filled.Straighten, Color(0xFF4A5BB5)),
     Section(Routes.SEQUENCES, "sec_sequences", Icons.Filled.Numbers, Color(0xFF8E44AD)),
+    Section(Routes.NUMBERS, "sec_numbers", Icons.Filled.Percent, Color(0xFF146C94)),
     Section(Routes.COMPLEX, "sec_complex", Icons.Filled.Science, Color(0xFF1F7A8C)),
     Section(Routes.ODE, "sec_ode", Icons.Filled.Timeline, Color(0xFFC0392B)),
     Section(Routes.STATISTICS, "sec_statistics", Icons.Filled.Percent, Color(0xFF2E9E5B)),
     Section(Routes.TRANSFORMS, "sec_transforms", Icons.Filled.Insights, Color(0xFF6D4C9F)),
     Section(Routes.SYSTEMS, "sec_systems", Icons.Filled.GridOn, Color(0xFF37474F)),
-    Section(Routes.HISTORY, "sec_history", Icons.Filled.History, Color(0xFF546E7A))
+    Section(Routes.HISTORY, "sec_history", Icons.Filled.History, Color(0xFF546E7A)),
+    Section(Routes.ABOUT, "sec_about", Icons.Filled.Info, Color(0xFF4E5D6C))
 )
 
 @Composable
@@ -231,12 +242,28 @@ fun HomeScreen(vm: MainViewModel, onOpen: (String) -> Unit) {
                     SectionCard(section = section, onClick = { onOpen(section.route) })
                 }
             }
-            Text(
-                tr("engine_note"),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    tr("engine_note"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("developer") + ": " + tr("developer_name") + " · " + Credits.PHONE,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        tr("sec_about"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { onOpen(Routes.ABOUT) }
+                    )
+                }
+            }
         }
     }
 }
