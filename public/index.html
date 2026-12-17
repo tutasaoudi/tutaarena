@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>اللُّغَارِيَاضِيَّات البِنْيَوِيَّة | Structural Linguamathematics</title>
+<meta name="description" content="علمٌ مقترح لقياس اللغات رياضيًا: بصمة اللغة، قوانين التحويل بين اللغات، مترجم فوري عربي-إنجليزي، ونتائج تجارب المحاذاة المتجهية." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">ℒ</span>
+      <div>
+        <strong>اللُّغَارِيَاضِيَّات البِنْيَوِيَّة</strong>
+        <small>Structural Linguamathematics · SLM</small>
+      </div>
+    </div>
+    <nav class="main-nav" aria-label="التنقل الرئيسي">
+      <a href="#translator">المترجم</a>
+      <a href="#science">العلم</a>
+      <a href="#experiments">التجارب</a>
+      <a href="#lexicon">المعجم</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ============ البطل ============ -->
+  <section class="hero">
+    <div class="container">
+      <p class="hero-kicker">علمٌ مقترح لقياس اللغات كما تُقاس الأنظمة الرياضية</p>
+      <h1>لكل لغةٍ بصمةٌ عددية…<br />ولكل تحويلٍ بين لغتين كلفةٌ قابلة للقياس</h1>
+      <p class="hero-sub">
+        اللغة نظامُ تحويلٍ بين المعنى والشكل. في هذا المشروع نحوّل هذا الحدس إلى
+        تعريفاتٍ صارمة ومؤشراتٍ قابلة للحساب، ثم نختبرها بتجارب حقيقية:
+        متجهات تُبنى من الصفر، ودالة تحويل تُتعلَّم من 53 زوجًا بذريًا، وترجمة جملٍ يُقاس فقدها الدلالي.
+      </p>
+      <div class="formula-band" dir="ltr">
+        <span class="formula">L = ( Σ , G , M , C , ⟦·⟧ )</span>
+        <span class="formula-arrow">⟶</span>
+        <span class="formula">T₁₂ = E₂ ∘ Φ ∘ D₁</span>
+      </div>
+      <div class="hero-ctas">
+        <a class="btn btn-primary" href="#translator">جرّب المترجم الفوري</a>
+        <a class="btn btn-ghost" href="#science">ما هذا العلم؟</a>
+      </div>
+      <div class="stat-strip" id="statStrip" aria-live="polite">
+        <div class="stat"><strong id="statP1EnAr">—</strong><span>دقة الترجمة الأولى EN←AR</span></div>
+        <div class="stat"><strong id="statP1ArEn">—</strong><span>دقة الترجمة الأولى AR←EN</span></div>
+        <div class="stat"><strong id="statLoss">—</strong><span>فقد الترجمة الدلالي (جمل)</span></div>
+        <div class="stat"><strong id="statConcepts">—</strong><span>مفهومًا في المعجم</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ المترجم ============ -->
+  <section id="translator" class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>المترجم الفوري</h2>
+        <p>دالة تحويلٍ دلالية EN ↔ AR تعمل في متصفحك: تترجم الكلمات، تعيد ترتيب الصفات، وتحسم «عم/خال» بالسياق.</p>
+      </div>
+
+      <div class="translator-card">
+        <div class="dir-toggle" role="tablist" aria-label="اتجاه الترجمة">
+          <button type="button" id="dirEnAr" class="dir-btn active">إنجليزي ← عربي</button>
+          <button type="button" id="dirArEn" class="dir-btn">عربي ← إنجليزي</button>
+        </div>
+
+        <label class="field-label" for="inputText" id="inputLabel">النص الإنجليزي</label>
+        <textarea id="inputText" rows="3" dir="auto" placeholder="the big cat runs fast in the garden today"></textarea>
+
+        <div class="example-chips" id="exampleChips" aria-label="أمثلة جاهزة"></div>
+
+        <button type="button" id="translateBtn" class="btn btn-primary btn-wide">ترجم ⟵</button>
+
+        <label class="field-label">الترجمة</label>
+        <div id="outputText" class="output-box" dir="auto">—</div>
+        <div id="translatorNotes" class="notes-box" hidden></div>
+      </div>
+
+      <div class="uncle-callout" id="uncleCallout">
+        <h3>حالة العمّ/الخال: القانون يعمل أمامك</h3>
+        <p>
+          جرّب كتابة <button type="button" class="inline-chip" data-example="uncle is the brother of the mother" data-dir="en_ar">uncle is the brother of the mother</button>
+          مقابل <button type="button" class="inline-chip" data-example="uncle is the brother of the father" data-dir="en_ar">uncle is the brother of the father</button>
+          ثم جرّب <button type="button" class="inline-chip" data-example="my uncle lives abroad" data-dir="en_ar">my uncle</button> وحده:
+          المترجم سيعلّم الغموض بدل أن يخفيه — لأن التمييز غير موجود في الجملة الإنجليزية أصلًا.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ العلم ============ -->
+  <section id="science" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <h2>العلم في دقيقة</h2>
+        <p>تعريفاتٌ صارمة ومؤشرات قابلة للقياس — الوثيقة التأسيسية الكاملة في المستودع (`docs/linguamathematics-ar.md`).</p>
+      </div>
+
+      <div class="cards-grid">
+        <article class="card">
+          <h3>تعريف اللغة</h3>
+          <p><code dir="ltr">L = (Σ, G, M, C, ⟦·⟧)</code> — جرد رموز، تراكيب جائزة، فضاء معانٍ، سياق، ودالة تفسير. اللغة ليست الحروف وحدها ولا القواعد وحدها.</p>
+        </article>
+        <article class="card">
+          <h3>بصمة اللغة <span class="en">P(L)</span></h3>
+          <ul class="tight-list">
+            <li><b>الغموض المتبقي</b> A(L) — إنتروبيا المعنى بعد الشكل والسياق</li>
+            <li><b>الكثافة المعلوماتية</b> ρ(L) — معلومات لكل رمز</li>
+            <li><b>التكرار الوظيفي</b> R(L) — الحماية من الضجيج</li>
+            <li><b>كلفة التعلم</b> K(L) — أقصر وصفٍ للقواعد والمعجم</li>
+            <li><b>فقد الترجمة</b> Loss — مسافة المعنى قبل/بعد التحويل</li>
+            <li><b>الأمانة التواصلية</b> F(L) — احتمال فهم القصد</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>قوانين مقترحة</h3>
+          <ol class="tight-list">
+            <li><b>الاقتصاد المميِّز:</b> تقصير الشكل مع بقاء الغموض تحت حدٍّ مقبول.</li>
+            <li><b>مقايضة الطول بالتمييز:</b> الكلفة تُنقل ولا تُلغى (طول/سياق/فقد).</li>
+            <li><b>السياق يخفض الغموض:</b> H(M|S,C) ≤ H(M|S)</li>
+            <li><b>الانضغاط بالتكرار:</b> التمييز المهم المتكرر يأخذ شكلًا أقصر.</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>دالة التحويل بين لغتين</h3>
+          <p dir="ltr" class="formula-inline">T₁₂ = E₂ ∘ Φ ∘ D₁</p>
+          <ul class="tight-list">
+            <li>تحويل شكلي حرفي: موجود دائمًا، لا معنى له.</li>
+            <li>تحويل دلالي تقريبي: الترجمة العملية — علاقة احتمالية لا دالة حتمية.</li>
+            <li>تحويل تام قابل للعكس: يتطلب تطابقًا بنيويًا شبه كامل — نادر.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>أين تقع Neuralese؟</h3>
+          <p>حالة حدّية مستمرة: رموزها متجهات في ℝⁿ، وقواعدها أوزان النموذج، وقاموسها هندسة تمثيلاتها. تمرير الأرقام دون نموذج مستقبِل مشترك ليس تواصلًا.</p>
+        </article>
+        <article class="card card-accent">
+          <h3>القاعدة الذهبية</h3>
+          <p>قبل أن تقول «هذه اللغة أدقّ أو أوضح»، اسأل: <b>كيف نقيسها؟ وكيف يمكن أن نثبت خطأنا؟</b> هذا السؤال وحده يجعل العلم علمًا.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ التجارب ============ -->
+  <section id="experiments" class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>التجارب والنتائج الحقيقية</h2>
+        <p>أرقام مولّدة من تشغيل فعلي للكود (لا أرقام مكتوبة يدويًا) — تُحمَّل من <code>data.json</code>.</p>
+      </div>
+
+      <div class="exp-grid">
+        <article class="card exp-card">
+          <h3>التجربة 001 — محاذاة متجهية للكلمات</h3>
+          <p class="exp-sub">متجهات PPMI+SVD من الصفر × دالة Procrustes من 53 زوجًا بذريًا × قياس CSLS على 50 زوج اختبار محجوبًا</p>
+          <div id="bars001"></div>
+        </article>
+        <article class="card exp-card">
+          <h3>التجربة 002 — ترجمة الجمل والفقد بالخانات</h3>
+          <p class="exp-sub">600 جملة اختبار لكل اتجاه: مترجم إطاري (بنية+سياق) مقابل متجهي كلمة-بكلمة، والفقد = نسبة الخانات المغايرة</p>
+          <div id="bars002"></div>
+          <p class="exp-note">المترجم الإطاري يحفظ الخانات كاملة في هذا المجال المغلق (تحليل/توليد متعاكسان بنيويًا)، بينما يفقد المتجهي ثلثها تقريبًا — والفجوة تقيس قيمة البنية والسياق.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ المعجم ============ -->
+  <section id="lexicon" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <h2>المعجم التجريبي</h2>
+        <p>كل مفهوم مع ترشيح النموذج المتجهي الأول له (من التجربة 001). ابحث بالإنجليزية أو العربية.</p>
+      </div>
+      <input type="search" id="lexiconSearch" class="search-box" placeholder="ابحث… مثال: cat أو قط" aria-label="بحث في المعجم" />
+      <div class="table-wrap">
+        <table class="lexicon-table">
+          <thead>
+            <tr><th>English</th><th>العربية</th><th>المجال</th><th>ترشيح النموذج المتجهي</th><th>الحالة</th></tr>
+          </thead>
+          <tbody id="lexiconBody"></tbody>
+        </table>
+      </div>
+      <p class="lexicon-count" id="lexiconCount"></p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <p>اللُّغَارِيَاضِيَّات البِنْيَوِيَّة — مشروع بحثي مفتوح المصدر · الوثيقة التأسيسية والتجارب في
+      <a href="https://github.com/tutasaoudi/tutaarena" target="_blank" rel="noopener" dir="ltr">github.com/tutasaoudi/tutaarena</a>
+    </p>
+    <p class="footer-small">المدونات اصطناعية صغيرة والأرقام حدٌّ أعلى متفائل للمنهج — وهذا معلن داخل التطبيق نفسه، كما يجب أن يكون لأي علمٍ يحترم نفسه.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

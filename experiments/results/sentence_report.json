@@ -1,0 +1,306 @@
+{
+  "experiment": "002-sentence-translation-ar-en",
+  "note": "Closed-domain synthetic sentences; slot loss measured by re-parsing translations.",
+  "directions": {
+    "en_ar": {
+      "frame": {
+        "n_sentences": 600,
+        "exact_frame_preservation": 1.0,
+        "slot_accuracy": 1.0,
+        "semantic_loss": 0.0,
+        "per_slot_accuracy": {
+          "kind": 1.0,
+          "subject": 1.0,
+          "adjective": 1.0,
+          "verb": 1.0,
+          "object": 1.0,
+          "relative": 1.0,
+          "place": 1.0,
+          "time": 1.0
+        },
+        "examples": [
+          {
+            "source": "the student drinks milk in the evening",
+            "translation": "الطالب يشرب الحليب في المساء",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the car goes on the road today",
+            "translation": "السيارة يذهب الطريق اليوم",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the heart beats fast every day",
+            "translation": "القلب سريع يدق كل يوم",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the turtle walks slow in the evening",
+            "translation": "السلحفاة بطيء يمشي في المساء",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the river flows to the sea today",
+            "translation": "النهر يتدفق البحر اليوم",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the horse runs fast in the morning",
+            "translation": "الحصان سريع يجري في الصباح",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the car goes on the road",
+            "translation": "السيارة يذهب الطريق",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "the apple grows on the tree",
+            "translation": "التفاح ينمو الشجرة",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          }
+        ]
+      },
+      "vector_baseline": {
+        "n_sentences": 600,
+        "exact_frame_preservation": 0.22333333333333333,
+        "slot_accuracy": 0.6723484848484849,
+        "semantic_loss": 0.32765151515151514,
+        "per_slot_accuracy": {
+          "kind": 0.9533333333333334,
+          "subject": 0.59,
+          "adjective": 0.41509433962264153,
+          "verb": 0.7330754352030948,
+          "object": 0.7885196374622356,
+          "relative": 0.5,
+          "place": 0.39416058394160586,
+          "time": 0.26587301587301587
+        },
+        "examples": [
+          {
+            "source": "the student drinks milk in the evening",
+            "translation": "طالب يشرب حليب في صباح",
+            "slots_matched": 4,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the car goes on the road today",
+            "translation": "سيارة تذهب على طريق مساء",
+            "slots_matched": 3,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the heart beats fast every day",
+            "translation": "قلب يدق سريع كل صباح",
+            "slots_matched": 4,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the turtle walks slow in the evening",
+            "translation": "طائر يمشي اصفر في صباح",
+            "slots_matched": 2,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the river flows to the sea today",
+            "translation": "نهر يتدفق to بحر مساء",
+            "slots_matched": 4,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the horse runs fast in the morning",
+            "translation": "حصان يجري سريع في صباح",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "the car goes on the road",
+            "translation": "سيارة تذهب على طريق",
+            "slots_matched": 3,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "the apple grows on the tree",
+            "translation": "تفاح ينمو على شجرة",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          }
+        ]
+      }
+    },
+    "ar_en": {
+      "frame": {
+        "n_sentences": 600,
+        "exact_frame_preservation": 1.0,
+        "slot_accuracy": 1.0,
+        "semantic_loss": 0.0,
+        "per_slot_accuracy": {
+          "kind": 1.0,
+          "subject": 1.0,
+          "adjective": 1.0,
+          "verb": 1.0,
+          "object": 1.0,
+          "relative": 1.0,
+          "place": 1.0,
+          "time": 1.0
+        },
+        "examples": [
+          {
+            "source": "سيارة تذهب علي طريق في مساء",
+            "translation": "the car the road تذهب in the evening",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "شمس يلمع في سماء",
+            "translation": "the sun shines the sky",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "ابنة ياكل ارز في مساء",
+            "translation": "the daughter eats the rice in the evening",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "طالب يتعلم في مدرسة",
+            "translation": "the student learns at school",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "فم ياكل خبز",
+            "translation": "the mouth eats the bread",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "ارنب ياكل جزر",
+            "translation": "the rabbit eats the carrot",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "جد يقرا كتاب يوم",
+            "translation": "the grandfather reads the book today",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "ابنة يقرا قلم تحت شجرة",
+            "translation": "the daughter reads the pen under the tree",
+            "slots_matched": 5,
+            "slots_present": 5,
+            "ambiguous": false
+          }
+        ]
+      },
+      "vector_baseline": {
+        "n_sentences": 600,
+        "exact_frame_preservation": 0.21,
+        "slot_accuracy": 0.6440217391304348,
+        "semantic_loss": 0.3559782608695652,
+        "per_slot_accuracy": {
+          "kind": 0.87,
+          "subject": 0.6733333333333333,
+          "adjective": 0.4380165289256198,
+          "verb": 0.7854166666666667,
+          "object": 0.7602179836512262,
+          "relative": 0.631578947368421,
+          "place": 0.0,
+          "time": 0.0
+        },
+        "examples": [
+          {
+            "source": "سيارة تذهب علي طريق في مساء",
+            "translation": "car goes on road in evening",
+            "slots_matched": 3,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "شمس يلمع في سماء",
+            "translation": "sun shines in sky",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "ابنة ياكل ارز في مساء",
+            "translation": "grandfather eats rice in evening",
+            "slots_matched": 3,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "طالب يتعلم في مدرسة",
+            "translation": "student learns in school",
+            "slots_matched": 3,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "فم ياكل خبز",
+            "translation": "mouth eats bread",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "ارنب ياكل جزر",
+            "translation": "rabbit eats carrot",
+            "slots_matched": 4,
+            "slots_present": 4,
+            "ambiguous": false
+          },
+          {
+            "source": "جد يقرا كتاب يوم",
+            "translation": "student reads book morning",
+            "slots_matched": 3,
+            "slots_present": 5,
+            "ambiguous": false
+          },
+          {
+            "source": "ابنة يقرا قلم تحت شجرة",
+            "translation": "grandfather reads pen under sea",
+            "slots_matched": 3,
+            "slots_present": 5,
+            "ambiguous": false
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,292 @@
+{
+  "experiment": "001-vector-alignment-ar-en",
+  "config": {
+    "dim": 16,
+    "window": 3,
+    "min_count": 3,
+    "scale": 4,
+    "sentences_en": 7480,
+    "sentences_ar": 7480,
+    "vocab_en": 135,
+    "vocab_ar": 136,
+    "seed_pairs": 54,
+    "test_pairs": 51
+  },
+  "en_to_ar": {
+    "seed": {
+      "n": 54,
+      "missing": 0,
+      "p1": 0.6296296296296297,
+      "p5": 0.8888888888888888,
+      "mrr": 0.7565930468708245,
+      "mean_rank": 2.3518518518518516
+    },
+    "test": {
+      "n": 51,
+      "missing": 0,
+      "p1": 0.5490196078431373,
+      "p5": 0.8431372549019608,
+      "mrr": 0.6814374191104297,
+      "mean_rank": 6.862745098039215
+    }
+  },
+  "ar_to_en": {
+    "seed": {
+      "n": 54,
+      "missing": 0,
+      "p1": 0.6851851851851852,
+      "p5": 0.8703703703703703,
+      "mrr": 0.776822457378013,
+      "mean_rank": 2.2962962962962963
+    },
+    "test": {
+      "n": 51,
+      "missing": 0,
+      "p1": 0.5882352941176471,
+      "p5": 0.8823529411764706,
+      "mrr": 0.7100951057533916,
+      "mean_rank": 5.980392156862745
+    }
+  },
+  "method": "PPMI+SVD, stopwords removed, embeddings centered, Orthogonal Procrustes, CSLS retrieval",
+  "en_to_ar_selflearned_test": {
+    "n": 51,
+    "missing": 0,
+    "p1": 0.5490196078431373,
+    "p5": 0.8431372549019608,
+    "mrr": 0.6789814434362027,
+    "mean_rank": 7.098039215686274
+  },
+  "ar_to_en_selflearned_test": {
+    "n": 51,
+    "missing": 0,
+    "p1": 0.5686274509803921,
+    "p5": 0.8431372549019608,
+    "mrr": 0.6802475473237899,
+    "mean_rank": 6.352941176470588
+  },
+  "loss_en_to_ar_selflearned": 0.3210185565637973,
+  "loss_ar_to_en_selflearned": 0.3197524526762101,
+  "induced_pairs_last_iteration": {
+    "en_ar": 97,
+    "ar_en": 97
+  },
+  "loss_en_to_ar": 0.31856258088957035,
+  "loss_ar_to_en": 0.28990489424660837,
+  "mean_neighbor_entropy_bits": 3.007726976532247,
+  "mean_top1_margin": 0.06203493320965267,
+  "per_domain_test_en_ar": {
+    "adj": {
+      "n": 9,
+      "missing": 0,
+      "p1": 0.1111111111111111,
+      "p5": 0.5555555555555556,
+      "mrr": 0.322200176366843,
+      "mean_rank": 5.666666666666667
+    },
+    "animal": {
+      "n": 6,
+      "missing": 0,
+      "p1": 0.16666666666666666,
+      "p5": 0.8333333333333334,
+      "mrr": 0.45213675213675214,
+      "mean_rank": 15.0
+    },
+    "body": {
+      "n": 3,
+      "missing": 0,
+      "p1": 1.0,
+      "p5": 1.0,
+      "mrr": 1.0,
+      "mean_rank": 1.0
+    },
+    "drink": {
+      "n": 2,
+      "missing": 0,
+      "p1": 0.5,
+      "p5": 1.0,
+      "mrr": 0.6666666666666666,
+      "mean_rank": 2.0
+    },
+    "family": {
+      "n": 5,
+      "missing": 0,
+      "p1": 0.8,
+      "p5": 1.0,
+      "mrr": 0.8666666666666666,
+      "mean_rank": 1.4
+    },
+    "food": {
+      "n": 5,
+      "missing": 0,
+      "p1": 0.8,
+      "p5": 0.8,
+      "mrr": 0.8133333333333332,
+      "mean_rank": 3.8
+    },
+    "home": {
+      "n": 6,
+      "missing": 0,
+      "p1": 0.5,
+      "p5": 0.6666666666666666,
+      "mrr": 0.5956699346405229,
+      "mean_rank": 26.0
+    },
+    "nature": {
+      "n": 6,
+      "missing": 0,
+      "p1": 0.8333333333333334,
+      "p5": 1.0,
+      "mrr": 0.9166666666666666,
+      "mean_rank": 1.1666666666666667
+    },
+    "verb": {
+      "n": 9,
+      "missing": 0,
+      "p1": 0.6666666666666666,
+      "p5": 1.0,
+      "mrr": 0.8148148148148149,
+      "mean_rank": 1.4444444444444444
+    }
+  },
+  "failures_rank_gt5": [
+    {
+      "en": "dog",
+      "gold_ar": "كلب",
+      "rank": 78,
+      "top1": "يطبخ",
+      "top1_score": 0.156
+    },
+    {
+      "en": "honey",
+      "gold_ar": "عسل",
+      "rank": 15,
+      "top1": "صوف",
+      "top1_score": 0.671
+    },
+    {
+      "en": "house",
+      "gold_ar": "بيت",
+      "rank": 136,
+      "top1": "يتسلق",
+      "top1_score": 0.276
+    },
+    {
+      "en": "phone",
+      "gold_ar": "هاتف",
+      "rank": 15,
+      "top1": "كرسي",
+      "top1_score": 0.291
+    },
+    {
+      "en": "old",
+      "gold_ar": "قديم",
+      "rank": 7,
+      "top1": "لذيذ",
+      "top1_score": 0.114
+    },
+    {
+      "en": "blue",
+      "gold_ar": "ازرق",
+      "rank": 9,
+      "top1": "لذيذ",
+      "top1_score": 0.139
+    },
+    {
+      "en": "white",
+      "gold_ar": "ابيض",
+      "rank": 16,
+      "top1": "حلو",
+      "top1_score": 0.153
+    },
+    {
+      "en": "delicious",
+      "gold_ar": "لذيذ",
+      "rank": 6,
+      "top1": "احمر",
+      "top1_score": 0.135
+    }
+  ],
+  "uncle_analysis": {
+    "uncle_top5_ar": [
+      {
+        "word": "خال",
+        "score": 0.606
+      },
+      {
+        "word": "عم",
+        "score": 0.576
+      },
+      {
+        "word": "سيارة",
+        "score": 0.207
+      },
+      {
+        "word": "يسوق",
+        "score": 0.146
+      },
+      {
+        "word": "طريق",
+        "score": -0.045
+      }
+    ],
+    "am_top5_en": [
+      {
+        "word": "uncle",
+        "score": 0.576
+      },
+      {
+        "word": "car",
+        "score": 0.225
+      },
+      {
+        "word": "goes",
+        "score": 0.087
+      },
+      {
+        "word": "road",
+        "score": -0.104
+      },
+      {
+        "word": "drives",
+        "score": -0.106
+      }
+    ],
+    "khal_top5_en": [
+      {
+        "word": "uncle",
+        "score": 0.606
+      },
+      {
+        "word": "car",
+        "score": 0.112
+      },
+      {
+        "word": "goes",
+        "score": -0.074
+      },
+      {
+        "word": "road",
+        "score": -0.101
+      },
+      {
+        "word": "drives",
+        "score": -0.107
+      }
+    ],
+    "rule_examples": [
+      {
+        "en": "uncle is the brother of the mother",
+        "ar": "خال"
+      },
+      {
+        "en": "uncle is the brother of the father",
+        "ar": "عم"
+      },
+      {
+        "en": "my uncle lives abroad",
+        "ar": null
+      }
+    ]
+  }
+}
