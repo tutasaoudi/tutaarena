@@ -284,6 +284,25 @@ function renderExperiments() {
   if (e3.asymmetry && e3.asymmetry.index !== undefined) {
     $("taiVal").textContent = e3.asymmetry.index.toFixed(3);
   }
+
+  const e4 = DATA.exp004 || {};
+  let h4 = "";
+  if (e4.word) {
+    const w = e4.word;
+    h4 += barRow("EN←AR مباشر P@1", w.en_ar.direct.p1, kindFor(w.en_ar.direct.p1));
+    h4 += barRow("EN←AR عبر بازليّة (منفصل)", w.en_ar.chain_discrete.p1, kindFor(w.en_ar.chain_discrete.p1));
+    h4 += barRow("EN←AR عبر بازليّة (متصل)", w.en_ar.chain_continuous.p1, kindFor(w.en_ar.chain_continuous.p1));
+    h4 += barRow("AR←EN مباشر P@1", w.ar_en.direct.p1, kindFor(w.ar_en.direct.p1));
+    h4 += barRow("AR←EN عبر بازليّة (منفصل)", w.ar_en.chain_discrete.p1, kindFor(w.ar_en.chain_discrete.p1));
+    h4 += barRow("AR←EN عبر بازليّة (متصل)", w.ar_en.chain_continuous.p1, kindFor(w.ar_en.chain_continuous.p1));
+  }
+  if (e4.sentence) {
+    h4 += `<p class="exp-sub" style="margin-top:14px"><b>جمل عبر البازليّة (دقة خانات):</b></p>`;
+    h4 += barRow("EN←AR سلسلة جمل", e4.sentence.en_ar.chain_slot_accuracy, kindFor(e4.sentence.en_ar.chain_slot_accuracy));
+    h4 += barRow("AR←EN سلسلة جمل", e4.sentence.ar_en.chain_slot_accuracy, kindFor(e4.sentence.ar_en.chain_slot_accuracy));
+  }
+  $("bars004").innerHTML = h4 || "<p>البيانات غير متاحة حاليًا.</p>";
+  if (e4.expected_bits !== undefined) $("bitsVal").textContent = e4.expected_bits.toFixed(3);
 }
 
 const DOMAIN_AR = { animal: "حيوانات", food: "طعام", drink: "مشروبات", nature: "طبيعة",

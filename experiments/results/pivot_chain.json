@@ -1,0 +1,172 @@
+{
+  "experiment": "004-pivot-chain-loss",
+  "pivot_language": "Pazlic (synthetic; merged semantic partitions)",
+  "merged_groups": {
+    "kal": [
+      "red",
+      "blue",
+      "green",
+      "yellow",
+      "black",
+      "white"
+    ],
+    "par": [
+      "father",
+      "mother"
+    ],
+    "sib": [
+      "brother",
+      "sister"
+    ],
+    "kil": [
+      "son",
+      "daughter",
+      "child"
+    ],
+    "lum": [
+      "sun",
+      "moon"
+    ],
+    "wat": [
+      "sea",
+      "river"
+    ],
+    "gran": [
+      "bread",
+      "rice"
+    ],
+    "mij": [
+      "milk",
+      "cheese"
+    ],
+    "tik": [
+      "tea",
+      "coffee"
+    ],
+    "pom": [
+      "apple",
+      "banana"
+    ],
+    "pet": [
+      "cat",
+      "dog"
+    ],
+    "liv": [
+      "horse",
+      "cow"
+    ],
+    "fli": [
+      "bird",
+      "bee"
+    ],
+    "movu": [
+      "runs",
+      "walks"
+    ],
+    "kotu": [
+      "eats",
+      "drinks"
+    ],
+    "skr": [
+      "reads",
+      "writes"
+    ]
+  },
+  "expected_loss_bits_per_concept": 0.4596634524427657,
+  "word_level": {
+    "en_ar": {
+      "direct": {
+        "p1": 0.5490196078431373,
+        "p5": 0.8431372549019608,
+        "mrr": 0.6814374191104297,
+        "loss": 0.31856258088957035
+      },
+      "direct_unmerged_seed": {
+        "p1": 0.5490196078431373,
+        "loss": 0.31982647089336813
+      },
+      "chain_discrete": {
+        "p1": 0.3333333333333333
+      },
+      "chain_continuous": {
+        "p1": 0.49019607843137253,
+        "p5": 0.8627450980392157,
+        "mrr": 0.653968887705912,
+        "loss": 0.346031112294088
+      },
+      "stage1_en_pivot": {
+        "p1": 0.37254901960784315
+      },
+      "breakdown_merged_vs_unmerged": {
+        "direct_ctrl": {
+          "merged": {
+            "n": 15,
+            "p1": 0.5333333333333333
+          },
+          "unmerged": {
+            "n": 36,
+            "p1": 0.5555555555555556
+          }
+        },
+        "chain_discrete": {
+          "merged": {
+            "n": 15,
+            "p1": 0.3333333333333333
+          },
+          "unmerged": {
+            "n": 36,
+            "p1": 0.3333333333333333
+          }
+        },
+        "chain_continuous": {
+          "merged": {
+            "n": 15,
+            "p1": 0.5333333333333333
+          },
+          "unmerged": {
+            "n": 36,
+            "p1": 0.4722222222222222
+          }
+        }
+      }
+    },
+    "ar_en": {
+      "direct": {
+        "p1": 0.5882352941176471,
+        "p5": 0.8823529411764706,
+        "mrr": 0.7100951057533916,
+        "loss": 0.28990489424660837
+      },
+      "chain_discrete": {
+        "p1": 0.3137254901960784
+      },
+      "chain_continuous": {
+        "p1": 0.5098039215686274,
+        "p5": 0.8823529411764706,
+        "mrr": 0.6587888690829868,
+        "loss": 0.34121113091701316
+      }
+    }
+  },
+  "sentence_level": {
+    "en_ar": {
+      "n": 600,
+      "chain_slot_accuracy": 0.9049242424242424,
+      "chain_semantic_loss": 0.09507575757575759,
+      "exact_frame": 0.665,
+      "pivot_group_recovery": 0.9951278928136419
+    },
+    "ar_en": {
+      "n": 600,
+      "chain_slot_accuracy": 0.9025621118012422,
+      "chain_semantic_loss": 0.09743788819875776,
+      "exact_frame": 0.65,
+      "pivot_group_recovery": 0.9956112852664577
+    }
+  },
+  "config": {
+    "seed_pairs": 54,
+    "test_pairs": 51,
+    "merged_test_concepts": 15
+  }
+}
