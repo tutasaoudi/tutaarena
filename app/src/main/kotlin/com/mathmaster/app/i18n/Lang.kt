@@ -355,6 +355,8 @@ object Strings {
 
     private val chronosEn = mapOf(
         "sec_chronos" to "Chronos v4 lab",
+        "sec_training" to "Exercise & plots",
+        "training_sub" to "Generated drills, engine-graded, plus function plots",
         "chronos_sub" to "Factorisation pipeline · ECM farm · relations · spectral report",
         "chronos_notes" to "Method notes",
         "chronos_analyzer" to "Analyser",
@@ -439,6 +441,8 @@ object Strings {
 
     private val chronosAr = mapOf(
         "sec_chronos" to "مختبر Chronos v4",
+        "sec_training" to "تمارين ورسوم",
+        "training_sub" to "تمارين مولّدة ومصحّحة بالمحرّك مع رسم الدوال",
         "chronos_sub" to "خطّ التحليل · مزرعة ECM · العلاقات · التقرير الطيفي",
         "chronos_notes" to "ملاحظات منهجية",
         "chronos_analyzer" to "المُحلِّل",
@@ -523,6 +527,8 @@ object Strings {
 
     private val chronosFr = mapOf(
         "sec_chronos" to "Laboratoire Chronos v4",
+        "sec_training" to "Exercices et courbes",
+        "training_sub" to "Exercices générés, corrigés par le moteur, et courbes",
         "chronos_sub" to "Pipeline de factorisation · ferme ECM · relations · rapport spectral",
         "chronos_notes" to "Notes de méthode",
         "chronos_analyzer" to "Analyseur",

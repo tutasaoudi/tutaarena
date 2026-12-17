@@ -113,7 +113,8 @@ object BatchGcd {
                     if (j == i) continue
                     val shared = clean[i].gcd(clean[j])
                     if (shared > BigInteger.ONE && shared < clean[i] && shared < clean[j]) {
-                        if (hits.none { it.i == i && it.j == j }) hits.add(Hit(i, j, shared))
+                        val known = hits.any { (it.i == i && it.j == j) || (it.i == j && it.j == i) }
+                        if (!known) hits.add(Hit(i, j, shared))
                     }
                 }
             }

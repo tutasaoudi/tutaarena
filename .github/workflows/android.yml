@@ -116,5 +116,13 @@ jobs:
             echo "APK unchanged"
           else
             git commit -m "chore(ci): mirror APK build [skip ci]"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            for attempt in 1 2 3; do
+              git fetch origin || true
+              git rebase --autostash "origin/${GITHUB_REF_NAME}" || git rebase --abort || true
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                echo "mirror pushed on attempt ${attempt}"
+                break
+              fi
+              sleep 5
+            done
           fi

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.History
@@ -62,6 +63,7 @@ import com.mathmaster.app.ui.screens.AboutScreen
 import com.mathmaster.app.ui.screens.Credits
 import com.mathmaster.app.ui.screens.NumbersScreen
 import com.mathmaster.app.ui.screens.ChronosScreen
+import com.mathmaster.app.ui.screens.TrainingScreen
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -104,6 +106,7 @@ object Routes {
     const val GRAPH3D = "graph3d"
     const val NUMBERS = "numbers"
     const val CHRONOS = "chronos"
+    const val TRAINING = "training"
     const val ABOUT = "about"
 }
 
@@ -139,6 +142,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 composable(Routes.TRANSFORMS) { TransformsScreen(vm, back) }
                 composable(Routes.NUMBERS) { NumbersScreen(vm, back) }
                 composable(Routes.CHRONOS) { ChronosScreen(back) }
+                composable(Routes.TRAINING) { TrainingScreen(back) }
                 composable(Routes.ABOUT) { AboutScreen(back) }
                 composable(Routes.HISTORY) { HistoryScreen(vm, back) }
             }
@@ -165,6 +169,7 @@ private val SECTIONS = listOf(
     Section(Routes.SEQUENCES, "sec_sequences", Icons.Filled.Numbers, Color(0xFF8E44AD)),
     Section(Routes.NUMBERS, "sec_numbers", Icons.Filled.Percent, Color(0xFF146C94)),
     Section(Routes.CHRONOS, "sec_chronos", Icons.Filled.Timeline, Color(0xFF1D3F72)),
+    Section(Routes.TRAINING, "sec_training", Icons.Filled.Edit, Color(0xFFB03A8C)),
     Section(Routes.COMPLEX, "sec_complex", Icons.Filled.Science, Color(0xFF1F7A8C)),
     Section(Routes.ODE, "sec_ode", Icons.Filled.Timeline, Color(0xFFC0392B)),
     Section(Routes.STATISTICS, "sec_statistics", Icons.Filled.Percent, Color(0xFF2E9E5B)),
