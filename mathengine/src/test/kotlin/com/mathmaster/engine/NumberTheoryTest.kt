@@ -17,7 +17,7 @@ class NumberTheoryTest {
     fun smallFactorisations() {
         assertEquals("2³ × 3² × 5", text(360))
         assertEquals("9973", "9973", text(9973))
-        assertEquals("1234567890", NumberTheory.product(f(1234567890).factors).toString(), "1234567890")
+        assertEquals("1234567890", NumberTheory.product(f(1234567890).factors).toString())
         assertTrue(f(1_000_003L * 1_000_033L).complete)
         assertEquals("1000003 × 1000033", text(1_000_003L * 1_000_033L))
     }

@@ -506,7 +506,14 @@ object NumberTheory {
     }
 
     fun analyze(input: String): SolveResult = try {
-        val raw = parse(input)
+        analyse(parse(input))
+    } catch (e: MathException) {
+        SolveResult.fail("Number analysis", e.message ?: "invalid input")
+    } catch (e: Exception) {
+        SolveResult.fail("Number analysis", e.message ?: e.javaClass.simpleName)
+    }
+
+    private fun analyse(raw: BigInteger): SolveResult {
         val n = raw.abs()
         val steps = mutableListOf<Step>()
         steps.add(Step("العدد / Number", raw.toString()))
@@ -524,8 +531,8 @@ object NumberTheory {
         steps.add(
             Step(
                 "اختبار الأولية / Primality",
-                "Miller–Rabin: " + if (prime) "أولي / prime" else "مركّب / composite" +
-                    if (deterministic) " (قاطع / deterministic)" else " (احتمالي / probabilistic)"
+                "Miller–Rabin: " + (if (prime) "أولي / prime" else "مركّب / composite") +
+                    (if (deterministic) " (قاطع / deterministic)" else " (احتمالي / probabilistic)")
             )
         )
         val dec = factorize(n)
@@ -559,15 +566,16 @@ object NumberTheory {
 
         val properSum = sigma.subtract(n)
         val classification = when {
-            prime -> "أولي / prime"
             n == ONE -> "وحدة / unit"
+            prime -> "أولي / prime"
             properSum == n -> "عدد تام / perfect number"
             properSum > n -> "عدد زائد / abundant"
             else -> "عدد ناقص / deficient"
         }
         steps.add(Step("التصنيف / Classification", classification))
-        val squareFree = factors.all { it.exponent == 1 }
-        if (squareFree) steps.add(Step("Square-free", "لا يوجد عامل مكرر / no repeated prime factor"))
+        if (factors.all { it.exponent == 1 }) {
+            steps.add(Step("Square-free", "لا يوجد عامل مكرر / no repeated prime factor"))
+        }
         if (factors.size == 2 && factors.all { it.exponent == 1 }) {
             steps.add(Step("Semiprime", "حاصل ضرب عددين أوليين / product of two primes"))
         }
@@ -583,23 +591,21 @@ object NumberTheory {
         if (pi != null) {
             steps.add(Step("π(n)", "يوجد $pi عدداً أولياً ≤ $n"))
         } else {
-            val estimate = (n.toDouble() / Math.log(n.toDouble()))
+            val estimate = n.toDouble() / Math.log(n.toDouble())
             steps.add(Step("π(n)", "تقدير تقريبي ≈ ${Fmt.num(estimate, 0)} (خارج نطاق الغربال الدقيق)"))
         }
 
         steps.add(Step("تحقق / Verification", "الجداء = ${product(factors)}"))
-        SolveResult(
+        return SolveResult(
             title = "Number analysis",
-            summary = "$n = ${pretty(factors)}" + (if (!prime) "   ·   τ = $tau, φ = $phi" else ""),
+            summary = if (prime) "$n = $n  ·  عدد أولي / prime"
+            else "$n = ${pretty(factors)}   ·   τ = $tau, φ = $phi",
             latex = "${n} = ${latex(factors)}",
             steps = steps,
             exact = exact
         )
-    } catch (e: MathException) {
-        SolveResult.fail("Number analysis", e.message ?: "invalid input")
-    } catch (e: Exception) {
-        SolveResult.fail("Number analysis", e.message ?: e.javaClass.simpleName)
     }
+
 
     fun checkPrimality(input: String): SolveResult = try {
         val n = parse(input).abs()
