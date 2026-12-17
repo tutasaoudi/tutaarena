@@ -65,7 +65,8 @@ private val TAB_LABELS = listOf(
     "CMVE",
     "chronos_challenges",
     "chronos_params",
-    "chronos_workers"
+    "chronos_workers",
+    "chronos_attacks"
 )
 
 /**
@@ -395,7 +396,7 @@ fun ChronosScreen(onBack: () -> Unit) {
             }
         } else if (tab == 6) {
             ParamsTab(parseInput(), threads)
-        } else {
+        } else if (tab == 7) {
             WorkersTab(
                 cores = cores,
                 threads = threads,
@@ -405,6 +406,8 @@ fun ChronosScreen(onBack: () -> Unit) {
                 outcome = outcome,
                 busy = busy
             )
+        } else {
+            AttacksTab(parseInput())
         }
         Spacer(Modifier.height(10.dp))
         SectionCard(title = tr("chronos_notes")) {

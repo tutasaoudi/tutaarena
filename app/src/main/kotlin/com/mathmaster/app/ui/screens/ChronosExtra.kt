@@ -620,3 +620,219 @@ fun CmveTab(n: BigInteger?, threads: Int) {
         )
     }
 }
+
+/**
+ * Classical RSA attacks ported from the web lab (rsa500PlusAttacks.ts,
+ * universalExponentEngine.ts) and re-checked on the device.
+ *
+ * Nothing here is a sieving breakthrough: Wiener needs a small d, batch GCD needs
+ * a shared prime, Lehman needs the factors within N^(1/3), p−1 needs a smooth
+ * p−1, and Coppersmith needs the high bits of a factor.  Each panel states its
+ * precondition, and each result is verified by p·q = N before it is shown.
+ */
+@Composable
+fun AttacksTab(n: BigInteger?) {
+    val scope = rememberCoroutineScope()
+
+    var eText by remember { mutableStateOf("65537") }
+    var wiener by remember { mutableStateOf<com.mathmaster.engine.Wiener.Result?>(null) }
+
+    var hintText by remember { mutableStateOf("") }
+    var unknownBits by remember { mutableStateOf("20") }
+    var coppersmith by remember { mutableStateOf<com.mathmaster.engine.Coppersmith.Result?>(null) }
+
+    var batchText by remember { mutableStateOf("") }
+    var batch by remember { mutableStateOf<com.mathmaster.engine.BatchGcd.Result?>(null) }
+
+    var b1Text by remember { mutableStateOf("100000") }
+    var pm1 by remember { mutableStateOf<com.mathmaster.engine.Pm1.Result?>(null) }
+    var lehman by remember { mutableStateOf<com.mathmaster.engine.Lehman.Result?>(null) }
+    var busy by remember { mutableStateOf("") }
+
+    SectionCard(title = "هجمات RSA — Wiener · Coppersmith/LLL · GCD جماعي · Lehman · p−1") {
+        Text(
+            "كل زر يشغّل الخوارزمية على الجهاز ويقيس زمنها. الشرط المسبق مكتوب لكل هجمة؛ ومن دون تحقّق p·q = N لا يُعلن نجاح.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        ExprField(label = "e", value = eText, onValueChange = { eText = it }, helper = n?.let { "N = $it" })
+        Spacer(Modifier.height(6.dp))
+        Button(
+            enabled = n != null && busy.isEmpty(),
+            onClick = {
+                val modulus = n ?: return@Button
+                val exponent = eText.trim().toBigIntegerOrNull() ?: return@Button
+                busy = "wiener"
+                scope.launch {
+                    val result = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                        com.mathmaster.engine.Wiener.attack(modulus, exponent)
+                    }
+                    wiener = result
+                    busy = ""
+                }
+            }
+        ) { Text(if (busy == "wiener") "…" else "Wiener — d صغير") }
+        wiener?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("تقاربات", "${r.convergents}")
+            KeyValue("الزمن", "${r.millis} ms")
+            if (r.verified) {
+                KeyValue("d", r.d.toString())
+                KeyValue("p", r.p.toString())
+                KeyValue("q", r.q.toString())
+            }
+        }
+    }
+
+    SectionCard(title = "Coppersmith + LLL — استعادة عامل من بتاته العليا") {
+        Text(
+            "ألصق الجزء العلوي المعروف من p (الببتات السفلية أصفار) وعدد البتات المجهولة u. " +
+                "الحد النظري u ≲ log₂(N)/2 × عُشر؛ عملياً يعمل حتى X ≈ N^(1/4) مع بُعد 4×4 أو 6×6.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        ExprField(label = "p̂ (بتات p العليا)", value = hintText, onValueChange = { hintText = it }, minLines = 2, singleLine = false)
+        Spacer(Modifier.height(6.dp))
+        ExprField(label = "u (بتات مجهولة)", value = unknownBits, onValueChange = { unknownBits = it })
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = n != null && busy.isEmpty(),
+                onClick = {
+                    val modulus = n ?: return@Button
+                    val hint = hintText.trim().toBigIntegerOrNull() ?: return@Button
+                    val u = unknownBits.trim().toIntOrNull() ?: return@Button
+                    busy = "copper"
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.Coppersmith.knownHighBits(modulus, hint, u, 12_000)
+                        }
+                        coppersmith = result
+                        busy = ""
+                    }
+                }
+            ) { Text(if (busy == "copper") "…" else "Coppersmith") }
+            OutlinedButton(
+                enabled = n != null && busy.isEmpty(),
+                onClick = {
+                    val modulus = n
+                    if (modulus != null) {
+                        val hint = hintText.trim().toBigIntegerOrNull() ?: hintOrNull(modulus)
+                        if (hint != null) hintText = hint.toString()
+                    }
+                }
+            ) { Text("اقترح p̂ من N") }
+        }
+        coppersmith?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("m × t", "${r.m} × ${r.t}")
+            KeyValue("أبعاد الشبيكة", "${r.dimension}×${r.dimension}")
+            KeyValue("عدد التبديلات (LLL)", "${r.swaps}")
+            KeyValue("الزمن", "${r.millis} ms")
+            if (r.success) {
+                KeyValue("p", r.p.toString())
+                KeyValue("q", r.q.toString())
+            }
+        }
+    }
+
+    SectionCard(title = "GCD جماعي — عامل مشترك بين مُدخلات") {
+        Text(
+            "ألصق مُدخلاً في كل سطر (N₁, N₂, …). تُحسب ∏ N ÷ Nᵢ ثم gcd — أي عامل أولي مشترك يظهر فوراً حتى لو كان كل مُدخل بلا تحليل.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        ExprField(label = "قائمة N", value = batchText, onValueChange = { batchText = it }, singleLine = false, minLines = 4)
+        Spacer(Modifier.height(6.dp))
+        Button(
+            enabled = busy.isEmpty(),
+            onClick = {
+                val values = batchText.split('\n', ',', ' ')
+                    .mapNotNull { it.trim().toBigIntegerOrNull() }
+                if (values.size < 2) return@Button
+                busy = "batch"
+                scope.launch {
+                    val result = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                        com.mathmaster.engine.BatchGcd.scan(values, 8_000)
+                    }
+                    batch = result
+                    busy = ""
+                }
+            }
+        ) { Text(if (busy == "batch") "…" else "افحص العوامل المشتركة") }
+        batch?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("الزمن", "${r.millis} ms")
+            r.hits.forEach { hit -> KeyValue("N${hit.i} ∩ N${hit.j}", hit.factor.toString()) }
+        }
+    }
+
+    SectionCard(title = "Lehman و p−1") {
+        Text(
+            "Lehman يفصل في نحو N^(1/3) خطوة (أفضل من Fermat عند تَباعد العوامل)؛ وp−1 ينجح حين تكون p−1 ناعمة حتى الحد B1.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        ExprField(label = "B1", value = b1Text, onValueChange = { b1Text = it })
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = n != null && busy.isEmpty(),
+                onClick = {
+                    val modulus = n ?: return@Button
+                    busy = "lehman"
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.Lehman.factor(modulus, 8_000)
+                        }
+                        lehman = result
+                        busy = ""
+                    }
+                }
+            ) { Text(if (busy == "lehman") "…" else "Lehman") }
+            Button(
+                enabled = n != null && busy.isEmpty(),
+                onClick = {
+                    val modulus = n ?: return@Button
+                    val b1 = b1Text.trim().toIntOrNull() ?: 100_000
+                    busy = "pm1"
+                    scope.launch {
+                        val result = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.Pm1.factor(modulus, b1, 10_000)
+                        }
+                        pm1 = result
+                        busy = ""
+                    }
+                }
+            ) { Text(if (busy == "pm1") "…" else "p−1") }
+        }
+        lehman?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("تكرارات", "${r.iterations}")
+            KeyValue("الزمن", "${r.millis} ms")
+            r.factor?.let { KeyValue("عامل", it.toString()) }
+        }
+        pm1?.let { r ->
+            Spacer(Modifier.height(6.dp))
+            Text(r.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KeyValue("B1", "${r.b1}")
+            KeyValue("أعداد أولية مستخدمة", "${r.primesUsed}")
+            KeyValue("الزمن", "${r.millis} ms")
+            r.factor?.let { KeyValue("عامل", it.toString()) }
+        }
+    }
+}
+
+/** Rough starting hint: the integer just below √N. */
+private fun hintOrNull(n: BigInteger): BigInteger? {
+    if (n < BigInteger.valueOf(4)) return null
+    return com.mathmaster.engine.NumberTheory.isqrt(n)
+}
