@@ -1,0 +1,129 @@
+{
+  "experiment": "003-learning-curves-and-fingerprints",
+  "fingerprints": {
+    "en": {
+      "sentences": 7480,
+      "tokens": 49300,
+      "types": 151,
+      "type_token_ratio": 0.0030628803245436103,
+      "avg_word_chars": 4.095294117647059,
+      "avg_sentence_tokens": 6.590909090909091,
+      "unigram_entropy_bits": 5.5345485896062465,
+      "bigram_conditional_entropy_bits": 3.188126825820435,
+      "zlib_ratio": 0.12472282710382687
+    },
+    "ar": {
+      "sentences": 7480,
+      "tokens": 33326,
+      "types": 146,
+      "type_token_ratio": 0.004380963812038649,
+      "avg_word_chars": 3.3557582668187003,
+      "avg_sentence_tokens": 4.4553475935828875,
+      "unigram_entropy_bits": 6.445411689801842,
+      "bigram_conditional_entropy_bits": 2.4240403512292894,
+      "zlib_ratio": 0.12151692847665112
+    }
+  },
+  "seed_size_curve_en_ar": [
+    {
+      "seed_size": 2,
+      "p1_mean": 0.0196078431372549,
+      "p1_std": 0.00980392156862745,
+      "mrr_mean": 0.08185552884412012
+    },
+    {
+      "seed_size": 4,
+      "p1_mean": 0.06862745098039216,
+      "p1_std": 0.06277572781796911,
+      "mrr_mean": 0.17393274523719374
+    },
+    {
+      "seed_size": 8,
+      "p1_mean": 0.20833333333333331,
+      "p1_std": 0.14171245613209574,
+      "mrr_mean": 0.3557285352778132
+    },
+    {
+      "seed_size": 16,
+      "p1_mean": 0.45588235294117646,
+      "p1_std": 0.09492606240704453,
+      "mrr_mean": 0.607629905127164
+    },
+    {
+      "seed_size": 24,
+      "p1_mean": 0.5269607843137255,
+      "p1_std": 0.06461483493364738,
+      "mrr_mean": 0.6684549971506266
+    },
+    {
+      "seed_size": 32,
+      "p1_mean": 0.5367647058823529,
+      "p1_std": 0.06117639203112102,
+      "mrr_mean": 0.6689409986140733
+    },
+    {
+      "seed_size": 48,
+      "p1_mean": 0.5392156862745099,
+      "p1_std": 0.03396178054056623,
+      "mrr_mean": 0.6787612431335202
+    },
+    {
+      "seed_size": 54,
+      "p1_mean": 0.5490196078431373,
+      "p1_std": 0.0,
+      "mrr_mean": 0.6814374191104297
+    }
+  ],
+  "corpus_size_curve": [
+    {
+      "fraction": 0.05,
+      "seed_usable": 49,
+      "test_usable": 44,
+      "p1_en_ar": 0.22727272727272727,
+      "p1_ar_en": 0.18181818181818182,
+      "mrr_en_ar": 0.35076378887113313,
+      "mrr_ar_en": 0.3466127731803654
+    },
+    {
+      "fraction": 0.1,
+      "seed_usable": 52,
+      "test_usable": 50,
+      "p1_en_ar": 0.32,
+      "p1_ar_en": 0.32,
+      "mrr_en_ar": 0.43371612303488805,
+      "mrr_ar_en": 0.448495885615018
+    },
+    {
+      "fraction": 0.25,
+      "seed_usable": 54,
+      "test_usable": 51,
+      "p1_en_ar": 0.39215686274509803,
+      "p1_ar_en": 0.27450980392156865,
+      "mrr_en_ar": 0.5192495551675501,
+      "mrr_ar_en": 0.44813576443227626
+    },
+    {
+      "fraction": 0.5,
+      "seed_usable": 54,
+      "test_usable": 51,
+      "p1_en_ar": 0.47058823529411764,
+      "p1_ar_en": 0.4117647058823529,
+      "mrr_en_ar": 0.5914266397921469,
+      "mrr_ar_en": 0.5608685557214969
+    },
+    {
+      "fraction": 1.0,
+      "seed_usable": 54,
+      "test_usable": 51,
+      "p1_en_ar": 0.5490196078431373,
+      "p1_ar_en": 0.5882352941176471,
+      "mrr_en_ar": 0.6814374191104297,
+      "mrr_ar_en": 0.7100951057533916
+    }
+  ],
+  "translation_asymmetry": {
+    "loss_en_ar": 0.31856258088957035,
+    "loss_ar_en": 0.28990489424660837,
+    "index": 0.08995936234235923
+  }
+}

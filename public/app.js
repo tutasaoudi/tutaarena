@@ -265,6 +265,25 @@ function renderExperiments() {
     h2 += barRow("Loss الدلالي متجهي (EN←AR)", sm.en_ar.vector_baseline.semantic_loss, "loss");
   }
   $("bars002").innerHTML = h2 || "<p>البيانات غير متاحة حاليًا.</p>";
+
+  const e3 = DATA.exp003 || {};
+  let h3 = "";
+  if (e3.seed_curve) {
+    h3 += `<p class="exp-sub"><b>منحنى البذرة (EN←AR):</b></p>`;
+    for (const r of e3.seed_curve) {
+      h3 += barRow(`بذرة ${r.seed_size} زوجًا`, r.p1_mean, kindFor(r.p1_mean));
+    }
+  }
+  if (e3.corpus_curve) {
+    h3 += `<p class="exp-sub" style="margin-top:14px"><b>منحنى المدونة (EN←AR):</b></p>`;
+    for (const r of e3.corpus_curve) {
+      h3 += barRow(`مدونة ${Math.round(r.fraction * 100)}%`, r.p1_en_ar, kindFor(r.p1_en_ar));
+    }
+  }
+  $("bars003").innerHTML = h3 || "<p>البيانات غير متاحة حاليًا.</p>";
+  if (e3.asymmetry && e3.asymmetry.index !== undefined) {
+    $("taiVal").textContent = e3.asymmetry.index.toFixed(3);
+  }
 }
 
 const DOMAIN_AR = { animal: "حيوانات", food: "طعام", drink: "مشروبات", nature: "طبيعة",
