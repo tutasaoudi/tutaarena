@@ -1,5 +1,7 @@
 # MATH MASTER — Universal Mathematics Solver
 
+**الإصدار / Version 1.1.0 (versionCode 2)** — يضيف مختبر تحليل الأعداد إلى عوامل أولية + شاشة «حول التطبيق» بحقوق المطوّر.
+
 تطبيق أندرويد حقيقي (وليس نموذج واجهة) لحلّ الرياضيات بالكامل، يعمل **بدون إنترنت**: محرّك رياضيات مكتوب من الصفر في وحدة Kotlin مستقلة + واجهة Jetpack Compose حديثة (Material 3) تدعم العربية/الإنجليزية/الفرنسية والوضع الليلي واتجاه RTL.
 
 A real offline Android math app: a self-contained Kotlin math engine (`:mathengine`) plus a Jetpack Compose / Material 3 UI (`:app`).
