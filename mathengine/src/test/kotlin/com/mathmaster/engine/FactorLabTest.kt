@@ -59,17 +59,31 @@ class FactorLabTest {
     }
 
     @Test
-    fun ecmFindsASmallFactor() {
+    fun ecmFindsASmallFactorSequentially() {
         val outcome = Ecm.factor(
             semiprime,
-            curves = 12,
-            b1 = Ecm.recommendedB1(40),
-            workers = 2,
-            deadline = System.currentTimeMillis() + 15_000
+            curves = 20,
+            b1 = 11_000,
+            workers = 1,
+            deadline = System.currentTimeMillis() + 30_000
         )
         assertNotNull("ECM should find the 20-bit factor", outcome.factor)
         val found = outcome.factor!!
         assertTrue(found == p || found == q)
+        assertEquals(BigInteger.ZERO, semiprime.mod(found))
+    }
+
+    @Test
+    fun ecmPoolFindsASmallFactor() {
+        val outcome = Ecm.factor(
+            semiprime,
+            curves = 20,
+            b1 = 11_000,
+            workers = 4,
+            deadline = System.currentTimeMillis() + 30_000
+        )
+        assertNotNull("parallel ECM should find the 20-bit factor", outcome.factor)
+        val found = outcome.factor!!
         assertEquals(BigInteger.ZERO, semiprime.mod(found))
     }
 

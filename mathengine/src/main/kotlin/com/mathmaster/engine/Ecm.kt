@@ -1,9 +1,11 @@
 package com.mathmaster.engine
 
 import java.math.BigInteger
-import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Lenstra's elliptic-curve method (ECM) with Suyama's parametrisation.
@@ -35,7 +37,7 @@ object Ecm {
         else -> 50_000
     }
 
-    /** Runs [curves] curves in parallel on [workers] threads; returns the first factor found. */
+    /** Runs [curves] curves on [workers] threads; returns the first factor found. */
     fun factor(
         n: BigInteger,
         curves: Int,
@@ -45,51 +47,66 @@ object Ecm {
         onCurve: (Int) -> Unit = {}
     ): CurveOutcome {
         val started = System.currentTimeMillis()
-        val threads = workers.coerceIn(1, 16)
-        val initialPrimeCount = NumberTheory.sieve(b1).size
-        val pool = Executors.newFixedThreadPool(threads)
-        val lock = Any()
-        var done = 0
-        var found: Triple<BigInteger, Int, Long>? = null
-        val tasks = (1..curves).map { index ->
-            Callable {
-                if (System.currentTimeMillis() > deadline) return@Callable null
-                val outcome = oneCurve(n, index.toLong(), b1, deadline)
-                synchronized(lock) {
-                    done++
-                    if (outcome != null && found == null) found = outcome
-                }
-                if (outcome != null) outcome.first else null
-            }
+        val primes = NumberTheory.sieve(b1)
+        if (curves <= 0 || n < BigInteger.valueOf(4)) {
+            return CurveOutcome(null, 0, b1, 0, 0, primes.size)
         }
-        try {
-            val futures = tasks.map { pool.submit(it) }
-            var lastReported = -1
+        val threads = workers.coerceIn(1, 16).coerceAtMost(curves)
+        val next = AtomicInteger(0)
+        val completed = AtomicInteger(0)
+        val hit = AtomicReference<Triple<BigInteger, Int, Long>?>(null)
+
+        val body = {
             while (true) {
-                if (synchronized(lock) { done } != lastReported) {
-                    lastReported = synchronized(lock) { done }
-                    onCurve(lastReported)
-                }
-                val hit = synchronized(lock) { found }
-                if (hit != null) {
-                    return CurveOutcome(
-                        hit.first, synchronized(lock) { done }, b1, hit.third,
-                        System.currentTimeMillis() - started, initialPrimeCount
-                    )
-                }
-                if (futures.all { it.isDone }) break
+                val index = next.getAndIncrement()
+                if (index >= curves) break
+                if (hit.get() != null) break
                 if (System.currentTimeMillis() > deadline) break
-                Thread.sleep(2)
+                val outcome = try {
+                    oneCurve(n, index.toLong() + 1L, b1, primes, deadline)
+                } catch (_: Exception) {
+                    null
+                }
+                completed.incrementAndGet()
+                onCurve(completed.get())
+                if (outcome != null) {
+                    hit.compareAndSet(null, outcome)
+                    break
+                }
             }
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
-        } catch (_: Exception) {
-            // fall through to "no factor"
-        } finally {
-            pool.shutdownNow()
-            pool.awaitTermination(200, TimeUnit.MILLISECONDS)
         }
-        return CurveOutcome(null, synchronized(lock) { done }, b1, 0, System.currentTimeMillis() - started, initialPrimeCount)
+
+        if (threads == 1) {
+            body()
+        } else {
+            val pool = Executors.newFixedThreadPool(threads)
+            try {
+                val futures = (1..threads).map { pool.submit(body) }
+                for (f in futures) {
+                    val remaining = deadline - System.currentTimeMillis()
+                    try {
+                        f.get(maxOf(1L, remaining), TimeUnit.MILLISECONDS)
+                    } catch (_: TimeoutException) {
+                        break
+                    } catch (_: Exception) {
+                        // a curve failing is not a run failure
+                    }
+                }
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+
+        val found = hit.get()
+        val done = completed.get()
+        return CurveOutcome(
+            found?.first,
+            done,
+            b1,
+            found?.third ?: 0L,
+            System.currentTimeMillis() - started,
+            primes.size
+        )
     }
 
     /** @return (factor, stage-1 prime count, sigma) or null when the curve yields nothing. */
@@ -97,9 +114,9 @@ object Ecm {
         n: BigInteger,
         seed: Long,
         b1: Int,
+        primes: List<Int>,
         deadline: Long
     ): Triple<BigInteger, Int, Long>? {
-        val primes = NumberTheory.sieve(b1)
         val sigmaBase = 6L + seed * 2L
         for (attempt in 0 until 3) {
             val sigma = BigInteger.valueOf(sigmaBase + attempt)
