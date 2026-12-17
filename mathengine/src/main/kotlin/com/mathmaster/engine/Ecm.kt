@@ -191,17 +191,19 @@ object Ecm {
         return r0x to r0z
     }
 
+    /** X(2P) = (X + Z)² (X − Z)². */
     private fun doubleX(x: BigInteger, z: BigInteger, a24: BigInteger, n: BigInteger): BigInteger {
         val sum = x.add(z).mod(n)
         val diff = x.subtract(z).mod(n)
         return sum.multiply(sum).mod(n)
+            .multiply(diff.multiply(diff).mod(n))
+            .mod(n)
     }
 
+    /** Z(2P) = 4XZ ((X − Z)² + a24 · 4XZ) with a24 = (A + 2)/4. */
     private fun doubleZ(x: BigInteger, z: BigInteger, a24: BigInteger, n: BigInteger): BigInteger {
-        val sum = x.add(z).mod(n)
         val diff = x.subtract(z).mod(n)
         val d2 = diff.multiply(diff).mod(n)
-        val s2 = sum.multiply(sum).mod(n)
         val fourXZ = x.multiply(z).mod(n).multiply(BigInteger.valueOf(4)).mod(n)
         return fourXZ.multiply(d2.add(a24.multiply(fourXZ).mod(n))).mod(n)
     }
