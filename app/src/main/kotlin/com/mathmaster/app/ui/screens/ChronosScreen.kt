@@ -47,6 +47,7 @@ import com.mathmaster.engine.Ecm
 import com.mathmaster.engine.FactorLab
 import com.mathmaster.engine.Heartbeat
 import com.mathmaster.engine.NumberTheory
+import com.mathmaster.engine.Pem
 import com.mathmaster.engine.RsaChallenges
 import com.mathmaster.engine.Snfs
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +57,14 @@ import java.math.BigInteger
 import java.util.Locale
 import java.util.Random
 
-private val TAB_KEYS = listOf("chronos_analyzer", "chronos_challenges", "chronos_params", "chronos_workers")
+private val TAB_KEYS = listOf(
+    "chronos_analyzer",
+    "chronos_matrix",
+    "chronos_zeta",
+    "chronos_challenges",
+    "chronos_params",
+    "chronos_workers"
+)
 
 /**
  * The Chronos v4 lab screen.
@@ -78,6 +86,11 @@ fun ChronosScreen(onBack: () -> Unit) {
     var ecmDone by remember { mutableStateOf(0) }
     var log by remember { mutableStateOf<List<String>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var pemText by remember { mutableStateOf("") }
+    var pemInfo by remember { mutableStateOf<String?>(null) }
+    var verifyText by remember { mutableStateOf("") }
+    var verifyMsg by remember { mutableStateOf<String?>(null) }
+    var verifyOk by remember { mutableStateOf<Boolean?>(null) }
 
     val scope = rememberCoroutineScope()
     val cores = remember { Runtime.getRuntime().availableProcessors().coerceAtLeast(1) }
@@ -101,6 +114,38 @@ fun ChronosScreen(onBack: () -> Unit) {
         if (value.signum() <= 0) null else value
     } catch (_: Exception) {
         null
+    }
+
+    val pemMissing = tr("chronos_verify_fail")
+    val bitsLabel = tr("chronos_bits")
+    val verifiedText = tr("chronos_verified")
+
+    val parsePem: () -> Unit = {
+        val key = Pem.parse(pemText)
+        if (key == null) {
+            pemInfo = "PEM/DER: $pemMissing"
+        } else {
+            input = key.modulus.toString()
+            pemInfo = "${key.container} · N = ${key.modulus.bitLength()} $bitsLabel · e = ${key.exponent}"
+        }
+    }
+
+    val doVerify: () -> Unit = {
+        val n = parseInput()
+        val pair = splitFactors(verifyText)
+        if (n == null || pair == null) {
+            verifyOk = null
+            verifyMsg = "$pemMissing (n أو p,q)"
+        } else {
+            val (p, q) = pair
+            val productOk = p.multiply(q) == n
+            val pPrime = NumberTheory.isPrime(p)
+            val qPrime = NumberTheory.isPrime(q)
+            val good = productOk && pPrime && qPrime
+            verifyOk = good
+            verifyMsg = if (good) verifiedText
+            else "$pemMissing · p·q${if (productOk) "=N" else "≠N"} · π(p)${if (pPrime) "✓" else "✗"} · π(q)${if (qPrime) "✓" else "✗"}"
+        }
     }
 
     fun strategy(): FactorLab.Strategy = when (strategyIdx) {
@@ -215,6 +260,17 @@ fun ChronosScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 )
+                AssistChip(
+                    onClick = {
+                        input = "25345924542096859410889582407385856782286168978105125446929"
+                    },
+                    label = {
+                        Text(
+                            "N 195-bit (المخطوطة)",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                )
                 listOf(0, 1, 2).forEach { index ->
                     FilterChip(
                         selected = strategyIdx == index,
@@ -312,13 +368,21 @@ fun ChronosScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         if (tab == 0) {
+            PemPanel(pemText, { pemText = it }, pemInfo, parsePem)
+            Spacer(Modifier.height(10.dp))
+            VerifyPanel(parseInput(), verifyText, { verifyText = it }, verifyMsg, verifyOk, doVerify)
+            Spacer(Modifier.height(10.dp))
             AnalyzerTab(outcome, baseline, ecmOnly, ecmDone, threads, busy)
         } else if (tab == 1) {
+            MatrixTab(outcome)
+        } else if (tab == 2) {
+            ZetaTab()
+        } else if (tab == 3) {
             ChallengeTab { chosen ->
                 input = chosen.toString()
                 tab = 0
             }
-        } else if (tab == 2) {
+        } else if (tab == 4) {
             ParamsTab(parseInput(), threads)
         } else {
             WorkersTab(
@@ -686,6 +750,26 @@ private fun WorkersTab(
             StatRow("stage-1 primes", ecm.stage1PrimeCount.toString())
             StatRow(tr("chronos_elapsed"), "${ecm.millis} ms")
             StatRow(tr("chronos_stage1"), if (ecm.factor != null) "${ecm.factor}" else tr("chronos_nofactor"))
+        }
+    }
+
+    Spacer(Modifier.height(10.dp))
+    SectionCard(title = tr("chronos_relations")) {
+        val qs = outcome?.qs
+        if (qs == null) {
+            Text(
+                tr("chronos_nomeasure"),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            KeyValue("QR base / target", "${qs.factorBaseSize} / ${qs.fullRelations + qs.combinedRelations}")
+            KeyValue(tr("chronos_full"), qs.fullRelations.toString())
+            KeyValue("1LP collisions", qs.partialRelations.toString())
+            KeyValue(tr("chronos_combined"), qs.combinedRelations.toString())
+            KeyValue("Block Wiedemann passes", "0 — ${tr("chronos_bw_honest").take(24)}…")
+            KeyValue("Krylov iterations", "0 — ${tr("chronos_nomeasure")}")
+            KeyValue(tr("chronos_la"), qs.linearAlgebra)
         }
     }
 

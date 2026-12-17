@@ -29,7 +29,8 @@ object QuadraticSieve {
         val spectral: Spectral.Summary?,
         val linearAlgebra: String,
         val note: String,
-        val heartbeat: Heartbeat.Table? = null
+        val heartbeat: Heartbeat.Table? = null,
+        val gram: MatrixAudit.Gram? = null
     )
 
     private data class Relation(val x: BigInteger, val y: BigInteger, val parity: LongArray)
@@ -135,18 +136,19 @@ object QuadraticSieve {
 
         val all = full + combined
         val hb = Heartbeat.fromRelations(all.map { it.parity }, cols)
+        val gm = MatrixAudit.gram(all.map { it.parity }, cols)
         val millis = System.currentTimeMillis() - started
         if (all.isEmpty()) {
             return Result(
                 null, millis, cols, full.size, partials.size, combined.size, 0, attempted, null,
-                "none", "لم تُجمع أي علاقة ضمن الميزانية / no relations collected", hb
+                "none", "لم تُجمع أي علاقة ضمن الميزانية / no relations collected", hb, gm
             )
         }
         val spectral = Spectral.analyse(all.map { it.parity }, cols)
         if (all.size < 3) {
             return Result(
                 null, millis, cols, full.size, partials.size, combined.size, 0, attempted, spectral,
-                "none", "علاقات غير كافية / not enough relations for a dependency", hb
+                "none", "علاقات غير كافية / not enough relations for a dependency", hb, gm
             )
         }
         val deps = Gf2.dependencies(all.map { it.parity }, cols, 8)
@@ -164,7 +166,7 @@ object QuadraticSieve {
                 return Result(
                     g, millis, cols, full.size, partials.size, combined.size,
                     deps.combinations.size, attempted, spectral, deps.method,
-                    "تم إيجاد عامل من علاقة تربيعية / factor from a quadratic congruence", hb
+                    "تم إيجاد عامل من علاقة تربيعية / factor from a quadratic congruence", hb, gm
                 )
             }
             val g2 = xAcc.add(yAcc).gcd(n)
@@ -172,7 +174,7 @@ object QuadraticSieve {
                 return Result(
                     g2, millis, cols, full.size, partials.size, combined.size,
                     deps.combinations.size, attempted, spectral, deps.method,
-                    "تم إيجاد عامل من علاقة تربيعية / factor from a quadratic congruence", hb
+                    "تم إيجاد عامل من علاقة تربيعية / factor from a quadratic congruence", hb, gm
                 )
             }
         }
@@ -180,7 +182,8 @@ object QuadraticSieve {
             null, millis, cols, full.size, partials.size, combined.size,
             deps.combinations.size, attempted, spectral, deps.method,
             "لم تُنتج الاعتماديات عاملاً غير بسيط / no non-trivial factor from ${deps.combinations.size} dependencies",
-            hb
+            hb,
+            gm
         )
     }
 }
