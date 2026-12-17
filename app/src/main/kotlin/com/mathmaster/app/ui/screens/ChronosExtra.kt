@@ -405,3 +405,142 @@ fun splitFactors(text: String): Pair<BigInteger, BigInteger>? {
 /** Real verification: p·q must equal N and both must be prime. */
 fun verifyFactors(n: BigInteger, p: BigInteger, q: BigInteger): Boolean =
     p.multiply(q) == n && NumberTheory.isPrime(p) && NumberTheory.isPrime(q)
+
+@Composable
+fun HgsTab(n: BigInteger?, threads: Int) {
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<com.mathmaster.engine.Hgs.Result?>(null) }
+    val scope = rememberCoroutineScope()
+    SectionCard(title = "HGS — غربال هجين متوازٍ (1LP/2LP + SQUFOF + Markowitz)") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = n != null && !busy,
+                onClick = {
+                    val target = n ?: return@Button
+                    busy = true
+                    scope.launch {
+                        val outcome = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                            com.mathmaster.engine.Hgs.factor(target, budgetMs = 20_000L, workers = threads, bias = 128)
+                        }
+                        result = outcome
+                        busy = false
+                    }
+                }
+            ) { Text(if (busy) "…" else "تشغيل HGS") }
+            OutlinedButton(enabled = !busy, onClick = { result = null }) { Text("مسح") }
+        }
+        Spacer(Modifier.height(8.dp))
+        val r = result
+        if (r == null) {
+            Text(
+                "عدّادات حقيقية: علاقات/ثانية، مقاطع، مرشحون، انقسامات SQUFOF، وزمن كل مرحلة.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            val seconds = if (r.collectMs > 0) r.collectMs / 1000.0 else (r.millis / 1000.0)
+            val rate = if (seconds > 0) (r.fullRelations + r.combinedRelations) / seconds else 0.0
+            KeyValue("rel/s", String.format(Locale.US, "%.2f", rate))
+            KeyValue("علاقات كاملة / مدمجة / مطلوبة", "${r.fullRelations} / ${r.combinedRelations} / ${r.factorBaseSize + 12}")
+            KeyValue("جزئية (1LP+2LP) · دورات", "${r.partialRelations} · ${r.cycles}")
+            KeyValue("مرشحون · انقسامات SQUFOF", "${r.candidates} · ${r.splits}")
+            KeyValue("قاعدة العوامل · bias", "${r.factorBaseSize} · ${r.bias}")
+            KeyValue("Markowitz (ms) · اعتماديات", "${r.markowitzMs} · ${r.dependencies}")
+            KeyValue("جمع / حل / جذر (ms)", "${r.collectMs} / ${r.solveMs} / ${r.sqrtMs}")
+            KeyValue("الزمن الكلي (ms)", r.millis.toString())
+            Spacer(Modifier.height(6.dp))
+            Text(r.method, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(r.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Text("عمال الغربال (قياسات فعلية)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            r.workers.forEach { w ->
+                Text(
+                    String.format(Locale.US, "W#%d · %s · مقاطع %d · مرشحون %d · انقسامات %d · علاقات %d · %d ms",
+                        w.id, w.role, w.blocks, w.candidates, w.splits, w.relations, w.millis),
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "نطاق صادق: الغربال هنا أحادي كثير الحدود (ليس SIQS متعدد الحدود)؛ M_dual و1LP/2LP فوق علاقات حقيقية.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun CmveTab(n: BigInteger?, threads: Int) {
+    var text by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var constants by remember { mutableStateOf<com.mathmaster.engine.RsaMath.Constants?>(null) }
+    val scope = rememberCoroutineScope()
+    SectionCard(title = "CMVE — تدقيق العوامل والأس العام λ(N)") {
+        Text(
+            "ألصق العاملين p و q (مفصولين بفاصلة أو مسافة). يُعاد ضربها، وتُصدر شهادات أولية، ويُحسب λ/φ/d/CRT ويُتحقق a^λ ≡ 1 على 16 قاعدة.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        ExprField(label = "p, q", value = text, onValueChange = { text = it }, helper = n?.let { "N = $it" })
+        Spacer(Modifier.height(6.dp))
+        Button(
+            enabled = n != null && !busy,
+            onClick = {
+                val modulus = n ?: return@Button
+                val pair = splitFactors(text)
+                if (pair == null) {
+                    message = "تعذر قراءة العاملين"
+                    constants = null
+                    return@Button
+                }
+                busy = true
+                scope.launch {
+                    val (p, q) = pair
+                    val productOk = p.multiply(q) == modulus
+                    val derived = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                        if (productOk) com.mathmaster.engine.RsaMath.derive(p, q, BigInteger.valueOf(65537), 8_000) else null
+                    }
+                    constants = derived
+                    message = if (!productOk) "p · q ≠ N — لا يمكن المتابعة"
+                    else if (derived == null) "p·q = N لكن λ غير قابل للاشتقاق (gcd(e, λ) ≠ 1)"
+                    else "p · q = N ✓ · تحقق الأس على ${derived.basesPassed}/${derived.basesTested} قاعدة"
+                    busy = false
+                }
+            }
+        ) { Text(if (busy) "…" else "تدقيق فوري") }
+        message?.let {
+            Spacer(Modifier.height(6.dp))
+            Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+        }
+        val c = constants
+        if (c != null) {
+            Spacer(Modifier.height(8.dp))
+            Text("λ(N) · ${c.lambda.bitLength()} bits", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            Text(c.lambda.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace))
+            Spacer(Modifier.height(4.dp))
+            Text("φ(N) · φ/λ = ${String.format(Locale.US, "%.3f", c.ratio)}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            Text(c.phi.toString(), style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace))
+            Spacer(Modifier.height(4.dp))
+            KeyValue("e", c.e.toString())
+            KeyValue("e_min", c.eMin.toString())
+            KeyValue("d", "${c.d} (${c.d.bitLength()} bits)")
+            KeyValue("d_p", c.dp.toString())
+            KeyValue("d_q", c.dq.toString())
+            KeyValue("q⁻¹ mod p", c.qInv.toString())
+            Spacer(Modifier.height(6.dp))
+            Text("شهادة p: ${c.pCert.method}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            Text(c.pCert.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("شهادة q: ${c.qCert.method}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
+            Text(c.qCert.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "ملاحظة أمانة: Baillie–PSW احتمالي وليس برهاناً؛ Pocklington برهان حتمي عند تحقق F > √n.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

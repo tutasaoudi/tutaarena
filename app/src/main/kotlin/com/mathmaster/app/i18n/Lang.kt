@@ -413,7 +413,7 @@ object Strings {
         "chronos_stage1" to "Stage 1 only (no Brent–Suyama stage 2)",
         "chronos_progress" to "Progress",
         "chronos_ecm_only" to "ECM workers finished",
-        "chronos_nofactor" to "no factor in this budget"
+        "chronos_nofactor" to "no factor in this budget",
         "chronos_matrix" to "Matrix & three theorems",
         "chronos_zeta" to "Zeta & Riemann zeros",
         "chronos_pem" to "Import PEM key",
@@ -496,7 +496,7 @@ object Strings {
         "chronos_stage1" to "المرحلة الأولى فقط (بدون مرحلة 2 Brent–Suyama)",
         "chronos_progress" to "التقدّم",
         "chronos_ecm_only" to "انتهى عمال ECM",
-        "chronos_nofactor" to "لا عامل ضمن هذه الميزانية"
+        "chronos_nofactor" to "لا عامل ضمن هذه الميزانية",
         "chronos_matrix" to "المصفوفات والنظريات الثلاث",
         "chronos_zeta" to "زيتا وأصفار ريمان",
         "chronos_pem" to "استيراد مفتاح PEM",
@@ -579,7 +579,7 @@ object Strings {
         "chronos_stage1" to "Étape 1 seulement (pas d'étape 2 Brent–Suyama)",
         "chronos_progress" to "Progression",
         "chronos_ecm_only" to "Ouvriers ECM terminés",
-        "chronos_nofactor" to "aucun facteur dans ce budget"
+        "chronos_nofactor" to "aucun facteur dans ce budget",
         "chronos_matrix" to "Matrices et trois théorèmes",
         "chronos_zeta" to "Zêta et zéros de Riemann",
         "chronos_pem" to "Importer une clé PEM",

@@ -57,10 +57,12 @@ import java.math.BigInteger
 import java.util.Locale
 import java.util.Random
 
-private val TAB_KEYS = listOf(
+private val TAB_LABELS = listOf(
     "chronos_analyzer",
+    "HGS",
     "chronos_matrix",
     "chronos_zeta",
+    "CMVE",
     "chronos_challenges",
     "chronos_params",
     "chronos_workers"
@@ -357,11 +359,16 @@ fun ChronosScreen(onBack: () -> Unit) {
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            TAB_KEYS.forEachIndexed { index, key ->
+            TAB_LABELS.forEachIndexed { index, key ->
                 FilterChip(
                     selected = tab == index,
                     onClick = { tab = index },
-                    label = { Text(tr(key), style = MaterialTheme.typography.labelSmall) }
+                    label = {
+                        Text(
+                            if (key == "HGS" || key == "CMVE") key else tr(key),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 )
             }
         }
@@ -374,15 +381,19 @@ fun ChronosScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             AnalyzerTab(outcome, baseline, ecmOnly, ecmDone, threads, busy)
         } else if (tab == 1) {
-            MatrixTab(outcome)
+            HgsTab(parseInput(), threads)
         } else if (tab == 2) {
-            ZetaTab()
+            MatrixTab(outcome)
         } else if (tab == 3) {
+            ZetaTab()
+        } else if (tab == 4) {
+            CmveTab(parseInput(), threads)
+        } else if (tab == 5) {
             ChallengeTab { chosen ->
                 input = chosen.toString()
                 tab = 0
             }
-        } else if (tab == 4) {
+        } else if (tab == 6) {
             ParamsTab(parseInput(), threads)
         } else {
             WorkersTab(
