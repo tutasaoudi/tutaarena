@@ -18,6 +18,9 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnit()
+    // The lattice/sieve tests build multi-hundred-bit matrices; the default heap is
+    // too small for the whole suite in one worker JVM.
+    maxHeapSize = "2g"
     testLogging {
         events("passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
