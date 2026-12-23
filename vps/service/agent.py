@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import os
 from typing import Any
 
@@ -33,6 +32,10 @@ class RunRequest(BaseModel):
     maxSteps: int = Field(15, ge=1, le=40)
     url: str | None = Field(None, description="URL ابتدائي اختياري")
     useVision: bool = Field(True, description="استخدام الرؤية (الصور) أم الـ DOM فقط")
+    headed: bool = Field(
+        False,
+        description="وضع headed (ملحوظ) لتسجيل الدخول وتجاوز الكشف. يحتاج Xvfb + Chrome.",
+    )
 
 
 class RunResponse(BaseModel):
@@ -74,13 +77,53 @@ async def health() -> dict[str, Any]:
         return {"ollama": "error", "detail": str(e)}
 
 
+def _build_browser(headed: bool):
+    """بناء Browser مناسب حسب الوضع.
+
+    - headed=False (default): headless — أسرع، لكن لا يدعم تسجيل دخول قوقل
+      ولا يحوم CAPTCHA. يناسب المهام العامة التي لا تحتاج دخول.
+    - headed=True: وضع ملحوظ (headful) عبر Patchright + Xvfb — يدعم تسجيل
+      دخول قوقل وتجاوز الكشف، لكن أبطأ. يحتاج Chrome مثبّت + Xvfb (install.sh).
+    """
+    try:
+        from browser_use.browser.browser import Browser, BrowserProfile
+    except ImportError as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"مكتبات browser-use غير مثبّتة. شغّل install.sh: {e}",
+        )
+
+    if headed:
+        # headed: يستخدم Patchright + Chrome حقيقي + persistent profile
+        # (يُدار Xvfb خارجياً بواسطة start.sh عند الحاجة)
+        # نستخدم user_data_dir (وليس storage_state) للمحافظة على cookies/session بين التشغيلات
+        return Browser(
+            profile=BrowserProfile(
+                headless=False,
+                # استخدام Chrome الحقيقي بدلاً من Chromium الافتراضي
+                channel="chrome",
+                # الحفاظ على الـ session (cookies) بين التشغيلات
+                user_data_dir="./browser_profile/headed",
+                no_viewport=True,
+            )
+        )
+    else:
+        # headless: أسرع، لا يدعم تسجيل دخول قوقل
+        return Browser(
+            profile=BrowserProfile(
+                headless=True,
+                user_data_dir="./browser_profile/headless",
+            )
+        )
+
+
 @app.post("/run", response_model=RunResponse)
 async def run(req: RunRequest) -> RunResponse:
     """تشغيل browser-use لتنفيذ المهمة على المتصفح."""
     try:
+        # browser-use 0.5.11: ChatOllama في llm.ollama.chat (ليس llm.ollama.Ollama)
         from browser_use import Agent
-        from browser_use.browser.browser import Browser, BrowserConfig
-        from browser_use.llm.ollama import Ollama
+        from browser_use.llm.ollama.chat import ChatOllama
     except ImportError as e:
         raise HTTPException(
             status_code=500,
@@ -88,28 +131,21 @@ async def run(req: RunRequest) -> RunResponse:
         )
 
     # نموذج Ollama للرؤية (qwen3-vl) — يدعم الصور
-    llm = Ollama(model=MODEL, base_url=OLLAMA_BASE)
+    llm = ChatOllama(model=MODEL, host=OLLAMA_BASE)
 
-    # إعدادات المتصفح: headless مناسب للـ server، بدون كشف
-    browser = Browser(
-        config=BrowserConfig(
-            headless=True,
-            # لا نحمل صور الطرف الثالث غير الضرورية لتقليل الحمل على CPU
-            disable_javascript=False,
-        )
-    )
+    browser = _build_browser(req.headed)
 
+    # ⚠️ ملاحظة مهمة: max_steps يُحدّد في agent.run() وليس في Agent()
     agent = Agent(
         task=req.task,
         llm=llm,
         browser=browser,
-        max_steps=req.maxSteps,
         # use_vision: النموذج يرى الصور. على CPU هذا أبطأ، يمكن إيقافه
         use_vision=req.useVision,
     )
 
     try:
-        result = await agent.run()
+        result = await agent.run(max_steps=req.maxSteps)
         return RunResponse(
             ok=True,
             task=req.task,

@@ -1,0 +1,21 @@
+# مكتبات browser-use والخدمة.
+# تثبّت داخل بيئة Python افتراضية (انظر install.sh).
+#
+# ملاحظة: browser-use 1.0+ غيّر API (ألغى Ollama/BrowserConfig).
+# نحن نستخدم الإصدار 0.5.11 لأنه يتوافق مع الكود هنا (ChatOllama في llm.ollama.chat).
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings>=2.7,<3
+httpx==0.28.1
+
+# browser-use 0.5.11: مكتبة الوكيل التي تتحكم بالمتصفح
+browser-use==0.5.11
+
+# patchright: Playwright مُحسّن ضد الكشف (للوضع headed وتسجيل دخول قوقل)
+# يُستخدم تلقائياً من قبل browser-use عند channel="chrome" + headless=False
+patchright==1.49.1
+
+# Playwright + متصفح Chromium (تُشغّله install.sh لاحقاً عبر `playwright install chromium`)
+playwright==1.49.1
