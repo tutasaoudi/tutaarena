@@ -1,0 +1,21 @@
+{
+  "name": "tutaarena",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser-use agent gateway on Vercel proxying to a local Ollama (qwen3-vl:4b) on the VPS",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^15.1.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.17.6",
+    "@types/react": "19.3.4",
+    "typescript": "5.8.2"
+  }
+}
