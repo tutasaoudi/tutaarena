@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. تحليل الـ body: { task, maxSteps?, url?, useVision? }
+  // 2. تحليل الـ body: { task, maxSteps?, url?, useVision?, headed?, cdpUrl? }
   let body: any;
   try {
     body = await req.json();
@@ -40,12 +40,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'يُرجى إرسال "task" كسلسلة نصية' }, { status: 400 });
   }
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     task,
-    maxSteps: Number.isFinite(body?.maxSteps) ? body.maxSteps : 15,
-    url: typeof body?.url === "string" ? body.url : undefined,
-    useVision: typeof body?.useVision === "boolean" ? body.useVision : true,
+    maxSteps: Number.isFinite(body?.maxSteps) ? body?.maxSteps : 15,
+    url: typeof body?.url === "string" ? body?.url : undefined,
+    useVision: typeof body?.useVision === "boolean" ? body?.useVision : true,
+    // تمريرها إلى الـ VPS عند وجودها (يستخدمها الـ agent لتسجيل دخول قوقل عبر CDP
+    // أو وضع headed تحت Xvfb)
+    headed: typeof body?.headed === "boolean" ? body?.headed : undefined,
+    cdpUrl: typeof body?.cdpUrl === "string" ? body?.cdpUrl : undefined,
   };
+  // إزالة القيم الفارغة (undefined) قبل الإرسال
+  for (const k of Object.keys(payload)) {
+    if (payload[k] === undefined) delete payload[k];
+  }
 
   // 3. تمريرها إلى خدمة الـ VPS
   try {
@@ -73,6 +81,6 @@ export async function GET() {
     ok: true,
     service: "tutaarena browser-use gateway",
     vpsConfigured: Boolean(VPS_SERVICE_URL),
-    hint: "أرسل POST إلى /api/run بـ { task: \"...\" }",
+    hint: 'أرسل POST إلى /api/run بـ { task: "..." }',
   });
 }
