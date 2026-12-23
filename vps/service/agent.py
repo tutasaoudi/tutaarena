@@ -160,7 +160,15 @@ async def run(req: RunRequest) -> RunResponse:
         )
 
     # نموذج Ollama للرؤية (qwen3-vl) — يدعم الصور
-    llm = ChatOllama(model=MODEL, host=OLLAMA_BASE)
+    # ضبطات لمعالجة بطء CPU (4 أنوية):
+    # - timeout: 120s (الافتراضي 60s قصير جداً لـ qwen3-vl على CPU)
+    # - num_ctx و temperature: تُضبط عبر env في start.sh (OLLAMA_NUM_CTX,
+    #   OLLAMA_TEMPERATURE) لأن ChatOllama لا يقبلهما كمعلمات مباشرة.
+    llm = ChatOllama(
+        model=MODEL,
+        host=OLLAMA_BASE,
+        timeout=120,
+    )
 
     # بناء kwargs لـ Agent حسب الوضع
     agent_kwargs = _build_agent_kwargs(req, llm, Agent, Browser, BrowserProfile, BrowserSession)
