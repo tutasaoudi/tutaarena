@@ -167,7 +167,15 @@ async def run(req: RunRequest) -> RunResponse:
     agent = Agent(**agent_kwargs)
 
     try:
+        import logging
+
+        logging.basicConfig(level=logging.INFO)
+        logger = logging.getLogger("tutaarena.agent")
+        logger.info("بدء المهمة: %s (الخطوات القصوى: %s)", req.task, req.maxSteps)
+
         result = await agent.run(max_steps=req.maxSteps)
+        logger.info("اكتملت agent.run، نوع الناتج: %s", type(result).__name__)
+
         # browser-use 0.5.11: `result` هو AgentHistoryList.
         # - n_steps: خاصية (int) — لكن أحياناً تكون method، نتعامل مع الحالتين
         # - final_result: METHOD — يجب استدعاؤه: result.final_result()
@@ -185,6 +193,18 @@ async def run(req: RunRequest) -> RunResponse:
 
         steps = _get_steps(result)
         final_text = _get_final(result)
+        logger.info("النتيجة: خطوات=%s، نص=%s", steps, final_text[:200] if final_text else "(فارغ)")
+
+        # إذا كانت الخطوات صفراً والنص فارغاً، المهمة لم تُنفذ فعلياً
+        if steps == 0 and not final_text:
+            return RunResponse(
+                ok=False,
+                task=req.task,
+                steps=0,
+                result=None,
+                error="الوكيل أرجع صفر خطوات وبلا نتيجة. تحقق من أن النموذج (qwen3-vl:4b) يعمل، وأن المتصفح/CDP متاح. شغّل curl http://127.0.0.1:8080/health للتحقق.",
+            )
+
         return RunResponse(
             ok=True,
             task=req.task,
@@ -192,12 +212,16 @@ async def run(req: RunRequest) -> RunResponse:
             result=final_text,
         )
     except Exception as e:
+        import traceback
+
+        logger = logging.getLogger("tutaarena.agent")
+        logger.error("خطأ أثناء تنفيذ المهمة:\n%s", traceback.format_exc())
         return RunResponse(
             ok=False,
             task=req.task,
             steps=0,
             result=None,
-            error=f"خطأ أثناء تنفيذ المهمة: {e}",
+            error=f"خطأ أثناء تنفيذ المهمة: {type(e).__name__}: {e}",
         )
 
 
