@@ -27,6 +27,10 @@
 
 ## 1. إعداد الـ VPS
 
+> **إذا واجهت خطأ بخصوص `zstd`**: حزمة `zstd` غير مثبّتة، وتستخدمها `tar`/`apt`
+> لفك ضغط الملفات. السكربت `install.sh` يثبتها تلقائياً أولاً. إذا أردت تثبيتها
+> يدوياً: `sudo apt-get update && sudo apt-get install -y zstd`
+
 ```bash
 # التثبيت (Ollama + النموذج + browser-use + Chromium)
 sudo bash vps/install.sh
