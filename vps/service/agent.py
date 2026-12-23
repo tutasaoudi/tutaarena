@@ -1,6 +1,14 @@
 # خدمة الـ VPS: FastAPI تشغل browser-use مع النموذج المحلي qwen3-vl:4b عبر Ollama.
 # تتلقى الطلبات من بوابة Vercel وتُشغّل الوكيل على المتصفح.
 #
+# طرائق التشغيل:
+#   1. headless (افتراضي): browser-use ينشئ Chrome خاصاً (أسرع، لا يدعم تسجيل دخول قوقل).
+#   2. headed: browser-use ينشئ Chrome حقيقي بوضع ملحوظ تحت Xvfb (يدعم تسجيل دخول قوقل).
+#   3. CDP: browser-use يتصل بـ Chrome خارجي موجود (يفتحها Google Remote Desktop)
+#      عبر http://127.0.0.1:9222. هذا هو الأفضل لتسجيل دخول قوقل، لأنه يستخدم
+#      نفس Chrome الذي تتحكم به عبر Remote Desktop — تسجيل الدخول يتم مرة واحدة
+#      في الـ Remote Desktop، ويستخدم الوكيل الـ session تلقائياً.
+#
 # المتطلبات: Ollama مثبّت + النموذج qwen3-vl:4b محمّل.
 # التشغيل: انظر start.sh أو القراءة في README.
 
@@ -36,6 +44,13 @@ class RunRequest(BaseModel):
         False,
         description="وضع headed (ملحوظ) لتسجيل الدخول وتجاوز الكشف. يحتاج Xvfb + Chrome.",
     )
+    cdpUrl: str | None = Field(
+        None,
+        description=(
+            "الاتصال بـ Chrome خارجي عبر CDP (مثل http://127.0.0.1:9222). "
+            "الأفضل لتسجيل دخول قوقل: Chrome مفتوح في Remote Desktop، والوكيل يتصل به."
+        ),
+    )
 
 
 class RunResponse(BaseModel):
@@ -53,6 +68,7 @@ async def root() -> dict[str, Any]:
         "model": MODEL,
         "ollama": OLLAMA_BASE,
         "endpoints": ["/run", "/health"],
+        "modes": ["headless", "headed", "cdp"],
     }
 
 
@@ -77,44 +93,54 @@ async def health() -> dict[str, Any]:
         return {"ollama": "error", "detail": str(e)}
 
 
-def _build_browser(headed: bool):
-    """بناء Browser مناسب حسب الوضع.
+def _build_agent_kwargs(req: RunRequest, llm, Agent, Browser, BrowserProfile, BrowserSession):
+    """بناء kwargs لـ Agent حسب الوضع.
 
-    - headed=False (default): headless — أسرع، لكن لا يدعم تسجيل دخول قوقل
-      ولا يحوم CAPTCHA. يناسب المهام العامة التي لا تحتاج دخول.
-    - headed=True: وضع ملحوظ (headful) عبر Patchright + Xvfb — يدعم تسجيل
-      دخول قوقل وتجاوز الكشف، لكن أبطأ. يحتاج Chrome مثبّت + Xvfb (install.sh).
+    - cdpUrl معيّن: الاتصال بـ Chrome خارجي عبر CDP (BrowserSession.cdp_url).
+      لا ينشئ browser-use متصفحاً جديداً — يستخدم Chrome المفتوح (مثلاً في
+      Google Remote Desktop). هذا الأفضل لتسجيل دخول قوقل.
+    - headed=True: browser-use ينشئ Chrome حقيقي بوضع ملحوظ تحت Xvfb.
+    - default (headless): browser-use ينشئ Chrome خاصاً headless.
     """
-    try:
-        from browser_use.browser.browser import Browser, BrowserProfile
-    except ImportError as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"مكتبات browser-use غير مثبّتة. شغّل install.sh: {e}",
-        )
+    # الوضع 1: الاتصال بـ Chrome خارجي عبر CDP (الأفضل لتسجيل دخول قوقل)
+    if req.cdpUrl:
+        return {
+            "task": req.task,
+            "llm": llm,
+            "browser_session": BrowserSession(cdp_url=req.cdpUrl),
+            "use_vision": req.useVision,
+        }
 
-    if headed:
-        # headed: يستخدم Patchright + Chrome حقيقي + persistent profile
-        # (يُدار Xvfb خارجياً بواسطة start.sh عند الحاجة)
-        # نستخدم user_data_dir (وليس storage_state) للمحافظة على cookies/session بين التشغيلات
-        return Browser(
+    # الوضع 2: headed (ينشئ Chrome ملحوظ تحت Xvfb)
+    if req.headed:
+        browser = Browser(
             profile=BrowserProfile(
                 headless=False,
-                # استخدام Chrome الحقيقي بدلاً من Chromium الافتراضي
                 channel="chrome",
-                # الحفاظ على الـ session (cookies) بين التشغيلات
                 user_data_dir="./browser_profile/headed",
                 no_viewport=True,
             )
         )
-    else:
-        # headless: أسرع، لا يدعم تسجيل دخول قوقل
-        return Browser(
-            profile=BrowserProfile(
-                headless=True,
-                user_data_dir="./browser_profile/headless",
-            )
+        return {
+            "task": req.task,
+            "llm": llm,
+            "browser": browser,
+            "use_vision": req.useVision,
+        }
+
+    # الوضع 3 (افتراضي): headless (أسرع، لا يدعم تسجيل دخول قوقل)
+    browser = Browser(
+        profile=BrowserProfile(
+            headless=True,
+            user_data_dir="./browser_profile/headless",
         )
+    )
+    return {
+        "task": req.task,
+        "llm": llm,
+        "browser": browser,
+        "use_vision": req.useVision,
+    }
 
 
 @app.post("/run", response_model=RunResponse)
@@ -123,6 +149,9 @@ async def run(req: RunRequest) -> RunResponse:
     try:
         # browser-use 0.5.11: ChatOllama في llm.ollama.chat (ليس llm.ollama.Ollama)
         from browser_use import Agent
+        from browser_use.browser.browser import Browser
+        from browser_use.browser.profile import BrowserProfile
+        from browser_use.browser.session import BrowserSession
         from browser_use.llm.ollama.chat import ChatOllama
     except ImportError as e:
         raise HTTPException(
@@ -133,16 +162,9 @@ async def run(req: RunRequest) -> RunResponse:
     # نموذج Ollama للرؤية (qwen3-vl) — يدعم الصور
     llm = ChatOllama(model=MODEL, host=OLLAMA_BASE)
 
-    browser = _build_browser(req.headed)
-
-    # ⚠️ ملاحظة مهمة: max_steps يُحدّد في agent.run() وليس في Agent()
-    agent = Agent(
-        task=req.task,
-        llm=llm,
-        browser=browser,
-        # use_vision: النموذج يرى الصور. على CPU هذا أبطأ، يمكن إيقافه
-        use_vision=req.useVision,
-    )
+    # بناء kwargs لـ Agent حسب الوضع
+    agent_kwargs = _build_agent_kwargs(req, llm, Agent, Browser, BrowserProfile, BrowserSession)
+    agent = Agent(**agent_kwargs)
 
     try:
         result = await agent.run(max_steps=req.maxSteps)

@@ -32,7 +32,7 @@
 > يدوياً: `sudo apt-get update && sudo apt-get install -y zstd`
 
 ```bash
-# التثبيت (Ollama + النموذج + browser-use + Chromium)
+# التثبيت (Ollama + النموذج + browser-use + Chromium + Chrome Remote Desktop)
 sudo bash vps/install.sh
 
 # التشغيل (FastAPI على 0.0.0.0:8080)
@@ -47,6 +47,52 @@ bash vps/tunnel.sh
 curl http://127.0.0.1:8080/health
 # يعيد: {"ollama":"ok","model":"qwen3-vl:4b","model_loaded":true, ...}
 ```
+
+## 1.5 تفعيل Google Remote Desktop (لتسجيل دخول قوقل)
+
+`headless` لا يدعم تسجيل دخول قوقل (يُظهر CAPTCHA أو "not secure").
+الحل: **Google Remote Desktop** يفتح Chrome حقيقي في جلسة سطح مكتب افتراضية،
+وتسجل الدخول من متصفحك. الوكيل يتصل بهذا Chrome عبر **CDP** (منفذ 9222)
+ويستخدم نفس الـ session.
+
+**الخطوات:**
+
+1. **فعّل Remote Desktop من متصفحك** (مرة واحدة):
+   - افتح `https://remotedesktop.google.com/headless` وسَجّل دخول Google.
+   - اضغط **Begin** → **Authorize**.
+   - سيظهر لك command Debian Linux (يحتوي code صالح لدقيقتين).
+   - انسخها وأشغّلها على الـ VPS:
+     ```bash
+     DISPLAY= /opt/google/chrome-remote-desktop/start-host \
+       --code="4/xxxxxxxxxxxxxxxxxxxxxxxx" \
+       --redirect-url="https://remotedesktop.google.com/_/oauthredirect" \
+       --name=$(hostname)
+     ```
+   - ضع PIN (6 أرقام).
+
+2. **افتح Chrome مع CDP على الـ VPS** (اللوكيل يصل إليه):
+   ```bash
+   bash vps/remote-desktop.sh start
+   ```
+   هذا يفتح Chrome حقيقي بوضع headed مع منفذ CDP `9222`.
+
+3. **سجّل الدخول في الـ Remote Desktop**: افتح `https://remotedesktop.google.com/access`
+   من متصفحك، اختر جهازك، وأدخل الـ PIN. سجّل دخول قوقل داخل Chrome المفتوح.
+
+4. **تحقق من حالة الخدمات**:
+   ```bash
+   bash vps/remote-desktop.sh status
+   ```
+
+5. **استخدم الـ CDP في طلبات الـ API** (الوكيل يستخدم Chrome المتعرّف):
+   ```bash
+   curl -X POST http://VPS:8080/run -H "Content-Type: application/json" \
+     -d '{"task":"افتح gmail واعرض الرسائل","maxSteps":10,"cdpUrl":"http://127.0.0.1:9222"}'
+   ```
+
+> **الوضعان الآخران**:
+> - `headless` (افتراضي): أسرع، لا يدعم تسجيل دخول قوقل.
+> - `headed: true`: browser-use ينشئ Chrome ملحوظ تحت Xvfb (بديل لـ Remote Desktop).
 
 ## 2. إعداد Vercel
 
@@ -92,10 +138,12 @@ app/
   page.tsx             # صفحة اختبار
   layout.tsx
 vps/
-  agent.py             # FastAPI service (browser-use)
-  requirements.txt
-  install.sh           # تثبيت Ollama + النموذج + browser-use
+  service/
+    agent.py             # FastAPI service (browser-use)
+    requirements.txt
+  install.sh           # تثبيت Ollama + النموذج + browser-use + Chrome Remote Desktop
   start.sh             # تشغيل الخدمة
+  remote-desktop.sh    # تشغيل Chrome Remote Desktop + Chrome (CDP 9222)
   tunnel.sh           # ngrok/Cloudflare/Tailscale
 vercel.json           # إعدادات Vercel (maxDuration)
 .env.example          # variables نموذجية
