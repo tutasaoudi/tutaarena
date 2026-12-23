@@ -69,22 +69,32 @@ start_browser() {
     --user-data-dir="$PROFILE_DIR" \
     --no-first-run \
     --no-default-browser-check \
+    --no-sandbox \
     --disable-dev-shm-usage \
     --disable-gpu \
+    --disable-setuid-sandbox \
+    --disable-software-rasterizer \
     --remote-debugging-port=9222 \
     --remote-debugging-address=127.0.0.1 \
     --window-size=1920,1080 \
     > "$CDP_LOG" 2>&1 &
   echo $! > "$CHROME_PIDFILE"
   echo "  $BROWSER بر PID $! (سجل: $CDP_LOG)"
-  sleep 3
+  # انتظار أطول لـ Chromium ليبدأ (قد يستغرق 5-8 ثوانٍ)
+  for i in 1 2 3 4 5 6 7 8; do
+    sleep 1
+    if curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
+      break
+    fi
+  done
   # التحقق من CDP
   if curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
     echo "✓ CDP مفعّل على http://127.0.0.1:9222"
     echo "  الوكيل يمكنه الاتصال بـ cdpUrl: http://127.0.0.1:9222"
   else
-    echo "⚠️  CDP لم يرد بعد. تحقق من $CDP_LOG:"
-    echo "  tail -20 $CDP_LOG"
+    echo "⚠️  CDP لم يرد. تحقق من السجل:"
+    echo "  tail -30 $CDP_LOG"
+    echo "  إذا كان Chromium ينهار، غالباً بسبب الـ sandbox (تم إضافة --no-sandbox) أو نقص libs."
   fi
 }
 
