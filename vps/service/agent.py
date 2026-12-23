@@ -168,11 +168,28 @@ async def run(req: RunRequest) -> RunResponse:
 
     try:
         result = await agent.run(max_steps=req.maxSteps)
+        # browser-use 0.5.11: `result` هو AgentHistoryList.
+        # - n_steps: خاصية (int) — لكن أحياناً تكون method، نتعامل مع الحالتين
+        # - final_result: METHOD — يجب استدعاؤه: result.final_result()
+        def _get_steps(res: Any) -> int:
+            n = getattr(res, "n_steps", 0)
+            if callable(n):
+                n = n()
+            return int(n or 0)
+
+        def _get_final(res: Any) -> str:
+            final = getattr(res, "final_result", None)
+            if callable(final):
+                final = final()
+            return str(final or "")
+
+        steps = _get_steps(result)
+        final_text = _get_final(result)
         return RunResponse(
             ok=True,
             task=req.task,
-            steps=getattr(result, "n_steps", 0) or 0,
-            result=str(getattr(result, "final_result", "") or ""),
+            steps=steps,
+            result=final_text,
         )
     except Exception as e:
         return RunResponse(
