@@ -14,12 +14,33 @@ case "$choice" in
   1)
     if ! command -v ngrok >/dev/null 2>&1; then
       echo "تثبيت ngrok..."
-      curl -fsSL https://bin.equinox.io/c/bUjNxVqrGk/ngrok-v3-stable-linux-amd64.zip -o /tmp/ngrok.zip
+      # التنصيب من المصدر الرسمي (equinox) — الإصدار الثابت v3 للـ amd64
+      if ! curl -fsSL https://bin.equinox.io/c/bUjNxVqrGk/ngrok-v3-stable-linux-amd64.zip -o /tmp/ngrok.zip; then
+        echo "  ⚠️ تعذر تحميل ngrok من equinox. جرّب الرابط البديل..."
+        curl -fsSL https://bin.equinox.io/c/4Vm5z3LQ5N/ngrok-v3-stable-linux-amd64.zip -o /tmp/ngrok.zip
+      fi
+      if ! command -v unzip >/dev/null 2>&1; then
+        sudo apt-get install --assume-yes unzip
+      fi
       unzip -o /tmp/ngrok.zip -d /usr/local/bin >/dev/null
-      ngrok authtoken $(read -rp "أدخل authtoken ngrok: " tok)
+      chmod +x /usr/local/bin/ngrok
+      rm -f /tmp/ngrok.zip
+      echo "  ✓ ngrok مثبّت."
+    fi
+    # التحقق من authtoken
+    if ! ngrok config get-authtoken >/dev/null 2>&1; then
+      echo ""
+      echo "  ⚠️ تحتاج authtoken ngrok. للحصول عليه:"
+      echo "     1. سجّل دخول https://dashboard.ngrok.com"
+      echo "     2. افتح: Setup → Your Authtoken"
+      echo "     3. انسخ القيمة وادخلها هنا:"
+      tok=$(read -rp "أدخل authtoken ngrok: " tok)
+      ngrok config add-authtoken "$tok"
+      echo "  ✓ authtoken مُخزّن."
     fi
     echo "→ تشغيل ngrok على المنفذ ${PORT}..."
-    exec ngrok http ${PORT}
+    echo "  سيُعطيك رابط https مؤقت. احفظه لـ VPS_SERVICE_URL في Vercel."
+    exec ngrok http ${PORT} --log=stdout
     ;;
   2)
     if ! command -v cloudflared >/dev/null 2>&1; then
