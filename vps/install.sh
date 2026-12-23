@@ -75,12 +75,37 @@ sudo apt-get install -y xvfb
 #    لاستكمال التفعيل (انظر README: زيارة remotedesktop.google.com/headless).
 echo "[6/8] تثبيت Chrome Remote Desktop + Xfce Desktop..."
 if ! command -v /opt/google/chrome-remote-desktop/start-host >/dev/null 2>&1; then
-  # إضافة repo Chrome Remote Desktop
-  wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/chrome-remote-desktop.gpg
-  echo "deb [arch=amd64] https://dl.google.com/linux/chrome-remote-desktop/deb stable main" \
-    | sudo tee /etc/apt/sources.list.d/chrome-remote-desktop.list
-  sudo apt-get update
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install --assume-yes chrome-remote-desktop
+  # ⚠️ ملاحظة: على Debian Trixie+، chrome-remote-desktop يعتمد على policykit-1
+  #    الذي أُهمل (استُبدل بـ polkitd)، لذا يفشل التثبيت. الحل:
+  #    1. تثبيت الاعتمادات الأساسية المطلوبة مسبقاً.
+  #    2. تثبيت policykit-1 إذا كان متاحاً (بعض الإصدارات تسمَح به).
+  #    3. تثبيت الـ .deb مباشرة مع apt (يحل الاعتمادات) ثم --fix-broken.
+
+  # 1. الاعتمادات الأساسية التي تحتاجها CRD على الـ VPS (بدون شاشة)
+  echo "  → تثبيت اعتمادات CRD الأساسية (xvfb, xbase-clients, ...)..."
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install --assume-yes \
+    xvfb xserver-xorg-video-dummy xbase-clients \
+    python3-psutil libutempter0 python3-packaging \
+    policykit-1 2>/dev/null || \
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install --assume-yes \
+      xvfb xserver-xorg-video-dummy xbase-clients \
+      python3-psutil libutempter0 python3-packaging
+
+  # 2. تثبيت الـ .deb مباشرة (أكثر موثوقية من repo على Debian Trixie)
+  echo "  → تحميل وتثبيت chrome-remote-desktop من الـ .deb..."
+  wget -q -O /tmp/chrome-remote-desktop.deb \
+    https://dl.google.com/linux/direct/chrome-remote-desktop_current_amd64.deb
+  # apt install للـ .deb يحل الاعتمادات تلقائياً
+  sudo apt-get install -y /tmp/chrome-remote-desktop.deb 2>/dev/null || \
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install --assume-yes /tmp/chrome-remote-desktop.deb
+  # إصلاح أي اعتمادات متبقية (مثل policykit-1 المُهمل)
+  sudo apt-get install -f -y 2>/dev/null || true
+  rm -f /tmp/chrome-remote-desktop.deb
+
+  # 3. التأكد أن المجموعة وُجدت (apt --fix-broken تُنشئها أحياناً)
+  if ! getent group chrome-remote-desktop >/dev/null 2>&1; then
+    sudo groupadd chrome-remote-desktop
+  fi
   # إضافة المستخدم إلى مجموعة chrome-remote-desktop
   sudo usermod -a -G chrome-remote-desktop "$(whoami)"
 else
@@ -91,6 +116,8 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install --assume-yes \
   xfce4 desktop-base dbus-x11 xscreensaver
 # تحديد Xfce كجلسة افتراضية لـ Remote Desktop
 sudo bash -c 'echo "exec /etc/X11/Xsession /usr/bin/xfce4-session" > /etc/chrome-remote-desktop-session'
+# تفعيل systemd user instance (تحتاجها CRD في وضع user mode)
+sudo loginctl enable-linger "$(whoami)" 2>/dev/null || true
 
 # 7. التحقق النهائي
 echo "[7/8] التحقق النهائي..."
