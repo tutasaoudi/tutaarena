@@ -1,94 +1,147 @@
 #!/usr/bin/env bash
-# تشغيل/إدارة Google Remote Desktop على الـ VPS.
+# تشغيل/إدارة Chromium مع CDP على الـ VPS.
 #
 # ما يفعله:
-#   - يفتح Chrome بوضع headed داخل جلسة سطح مكتب افتراضية (Xvfb داخلياً
-#     عبر Chrome Remote Desktop)، مع تفعيل منفذ CDP (9222).
+#   - يفتح Chromium (أو Chrome إذا توفر) بوضع headed داخل Xvfb افتراضية،
+#     مع تفعيل منفذ CDP (9222).
 #   - المنفذ 9222 هو الذي يصل إليه browser-use عبر cdpUrl ليستخدم نفس
-#     Chrome المتعرّف — تسجيل الدخول يتم مرة واحدة هنا، والوكيل يستخدمه.
+#     المتصفح — تسجيل الدخول يتم مرة واحدة هنا (عبر الـ VNC أو أدوات
+#     التحكم بالمتصفح)، والوكيل يستخدم الـ session.
 #
 # الاستخدام:
-#   bash vps/remote-desktop.sh start     # تشغيل Remote Desktop + Chrome (CDP)
+#   bash vps/remote-desktop.sh start     # تشغيل Xvfb + Chromium (CDP)
 #   bash vps/remote-desktop.sh status    # التحقق من حالة الخدمات
-#   bash vps/remote-desktop.sh stop     # إيقاف Chrome + Remote Desktop
+#   bash vps/remote-desktop.sh stop     # إيقاف Chromium + Xvfb
 #
-# الخطوة الأولى (يدوياً): فعّل Remote Desktop عبر متصفحك:
-#   1. افتح https://remotedesktop.google.com/headless في متصفحك وسَجّل دخول Google.
-#   2. اضغط Begin -> Authorize، ستظهر لك command Debian Linux.
-#   3. انسخها وأشغّلها هنا على الـ VPS (تحتاج code صالح لدقيقتين).
-#   4. ضع PIN (6 أرقام). بعدها يظهر جهازك في "Remote Devices".
-#   ثم استخدم هذا السكربت لفتح Chrome مع CDP.
+# ملاحظة: لا يحتاج Chrome Remote Desktop. Chromium تحت Xvfb كافٍ لـ CDP.
+# إذا أردت تسجيل دخول Google: افتح المتصفح عبر VNC أو استخدم أدوات
+# التحكم، وسجّل الدخول مرة واحدة — الـ session يُحفظ في user-data-dir.
 
 set -e
 
 ACTION="${1:-status}"
 
-start_chrome() {
-  echo "→ تشغيل Chrome بوضع headed مع CDP على 9222..."
-  # نافذة Chrome مفتوحة داخل الجلسة الافتراضية (Chrome Remote Desktop يديرها)
-  # --remote-debugging-port=9222 يسمح لـ browser-use بالاتصال عبر CDP
-  # --user-data-dir يحافظ على cookies/session بين التشغيلات
-  mkdir -p "$HOME/chrome-remote-profile"
-  # تُشغّل Chrome في الخلفية داخل جلسة Remote Desktop (DISPLAY يأتي من CRD)
-  nohup google-chrome \
-    --user-data-dir="$HOME/chrome-remote-profile" \
+# تحديد المتصفح: Chromium أولاً، ثم Chrome، ثم Chromium المترجم
+find_browser() {
+  if command -v chromium >/dev/null 2>&1; then
+    echo "chromium"
+  elif command -v chromium-browser >/dev/null 2>&1; then
+    echo "chromium-browser"
+  elif command -v google-chrome >/dev/null 2>&1; then
+    echo "google-chrome"
+  else
+    echo ""
+  fi
+}
+
+BROWSER="$(find_browser)"
+XVFB_DISPLAY=":99"
+XVFB_PIDFILE="$HOME/.xvfb-99.pid"
+CHROME_PIDFILE="$HOME/.chrome-cdp.pid"
+PROFILE_DIR="$HOME/chrome-cdp-profile"
+CDP_LOG="$HOME/chrome-cdp.log"
+
+ensure_xvfb() {
+  # تشغيل Xvfb في الخلفية إذا لم يكن يعمل
+  if [ -f "$XVFB_PIDFILE" ] && kill -0 "$(cat "$XVFB_PIDFILE")" 2>/dev/null; then
+    return 0
+  fi
+  echo "→ تشغيل Xvfb على $XVFB_DISPLAY..."
+  Xvfb "$XVFB_DISPLAY" -screen 0 1920x1080x24 > "$HOME/xvfb.log" 2>&1 &
+  echo $! > "$XVFB_PIDFILE"
+  sleep 1
+  if ! kill -0 "$(cat "$XVFB_PIDFILE")" 2>/dev/null; then
+    echo "  ⚠️  Xvfb لم يشتغل. تحقق من تثبيته: sudo apt install xvfb"
+    return 1
+  fi
+  echo "  ✓ Xvfb يعمل على $XVFB_DISPLAY"
+  return 0
+}
+
+start_browser() {
+  if [ -z "$BROWSER" ]; then
+    echo "  ⚠️  لا يوجد Chromium أو Chrome. ثبّت: sudo apt install chromium"
+    return 1
+  fi
+  echo "→ تشغيل $BROWSER بوضع headed مع CDP على 9222 (عبر $XVFB_DISPLAY)..."
+  mkdir -p "$PROFILE_DIR"
+  DISPLAY="$XVFB_DISPLAY" nohup "$BROWSER" \
+    --user-data-dir="$PROFILE_DIR" \
     --no-first-run \
     --no-default-browser-check \
     --disable-dev-shm-usage \
+    --disable-gpu \
     --remote-debugging-port=9222 \
     --remote-debugging-address=127.0.0.1 \
     --window-size=1920,1080 \
-    > "$HOME/chrome-remote.log" 2>&1 &
-  echo "  Chrome بر PID $! (سجل: ~/chrome-remote.log)"
+    > "$CDP_LOG" 2>&1 &
+  echo $! > "$CHROME_PIDFILE"
+  echo "  $BROWSER بر PID $! (سجل: $CDP_LOG)"
   sleep 3
   # التحقق من CDP
   if curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
     echo "✓ CDP مفعّل على http://127.0.0.1:9222"
     echo "  الوكيل يمكنه الاتصال بـ cdpUrl: http://127.0.0.1:9222"
   else
-    echo "⚠️  CDP لم يرد بعد. تأكد أن Chrome شغّل، أو انتظر لحظات ثم شغّل: bash vps/remote-desktop.sh status"
+    echo "⚠️  CDP لم يرد بعد. تحقق من $CDP_LOG:"
+    echo "  tail -20 $CDP_LOG"
+  fi
+}
+
+# دالة مساعدة: إيقاف صامت
+stop_quiet() {
+  if [ -f "$CHROME_PIDFILE" ]; then
+    kill "$(cat "$CHROME_PIDFILE")" 2>/dev/null || true
+    rm -f "$CHROME_PIDFILE"
+  fi
+  pkill -f "remote-debugging-port=9222" 2>/dev/null || true
+  if [ -f "$XVFB_PIDFILE" ]; then
+    kill "$(cat "$XVFB_PIDFILE")" 2>/dev/null || true
+    rm -f "$XVFB_PIDFILE"
   fi
 }
 
 case "$ACTION" in
   start)
     echo "═══════════════════════════════════════════════"
-    echo "  تشغيل Chrome Remote Desktop + Chrome (CDP)"
+    echo "  تشغيل Xvfb + Chromium (CDP على 9222)"
     echo "═══════════════════════════════════════════════"
-    # التأكد أن Chrome Remote Desktop service يشتغل
-    if systemctl is-active --quiet "chrome-remote-desktop@$(whoami)"; then
-      echo "✓ Chrome Remote Desktop يشتغل."
-    else
-      echo "⚠️  Chrome Remote Desktop غير مفعّل. فعّله أولاً:"
-      echo "    افتح https://remotedesktop.google.com/headless في متصفحك،"
-      echo "    اضغط Begin -> Authorize، وانسخ command Debian إلى الـ VPS."
-      echo "    ثم أعد تشغيل: sudo systemctl restart chrome-remote-desktop@$(whoami)"
-    fi
-    # تشغيل Chrome مع CDP
-    start_chrome
+    # إيقاف أي تشغيل سابق
+    stop_quiet
+    ensure_xvfb
+    start_browser
+    echo ""
+    echo "  الخطوة التالية: سجّل دخول Google في المتصفح (عبر VNC أو أدوات التحكم)."
+    echo "  بعد التسجيل، استخدم cdpUrl: http://127.0.0.1:9222 في مهام الوكيل."
     ;;
   status)
     echo "═══════════════════════════════════════════════"
-    echo "  حالة Chrome Remote Desktop + Chrome (CDP)"
+    echo "  حالة Xvfb + Chromium (CDP)"
     echo "═══════════════════════════════════════════════"
-    echo "Chrome Remote Desktop:"
-    systemctl is-active "chrome-remote-desktop@$(whoami)" 2>/dev/null \
-      && echo "  ✓ يعمل" || echo "  ✗ غير مفعّل (فعّله عبر remotedesktop.google.com/headless)"
-    echo "Chrome (CDP):"
-    if curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
-      echo "  ✓ CDP مفعّل على http://127.0.0.1:9222"
+    echo "Xvfb:"
+    if [ -f "$XVFB_PIDFILE" ] && kill -0 "$(cat "$XVFB_PIDFILE")" 2>/dev/null; then
+      echo "  ✓ يعمل على $XVFB_DISPLAY"
     else
-      echo "  ✗ CDP غير متاح (شغّل: bash vps/remote-desktop.sh start)"
+      echo "  ✗ غير مفعّل"
+    fi
+    echo "المتصفح:"
+    if [ -z "$BROWSER" ]; then
+      echo "  ✗ لا يوجد Chromium/Chrome (ثبّت: sudo apt install chromium)"
+    else
+      echo "  المسار: $BROWSER"
+    fi
+    echo "CDP:"
+    if curl -s http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
+      echo "  ✓ مفعّل على http://127.0.0.1:9222"
+    else
+      echo "  ✗ غير متاح (شغّل: bash vps/remote-desktop.sh start)"
     fi
     echo "النماذج (Ollama):"
     curl -s http://127.0.0.1:11434/api/tags 2>/dev/null \
       | python3 -c "import sys,json; d=json.load(sys.stdin); print('  ', [m['name'] for m in d.get('models',[])])" 2>/dev/null || echo "  (Ollama لا يرد)"
     ;;
   stop)
-    echo "→ إيقاف Chrome (CDP)..."
-    pkill -f "remote-debugging-port=9222" 2>/dev/null || true
-    echo "→ إيقاف Chrome Remote Desktop..."
-    sudo systemctl stop "chrome-remote-desktop@$(whoami)" 2>/dev/null || true
+    stop_quiet
     echo "✓ تم الإيقاف."
     ;;
   *)
