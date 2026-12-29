@@ -575,13 +575,13 @@ private fun ExtractScreen(snackbar: SnackbarHostState) {
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val sink = TreeSink(context, treeUri)
+                    val treeSink = TreeSink(context, treeUri)
                     SafSupport.openDocument(context, file.uri).use { input ->
                         MgzUnpacker.unpack(
                             input = input,
                             password = secret,
                             tempDir = context.cacheDir,
-                            sink = { name, size -> sink.open(name, size) },
+                            sink = { name, size -> treeSink.open(name, size) },
                             onProgress = { done, total -> progress = WorkProgress(done, total) },
                         )
                     }
@@ -699,7 +699,7 @@ private fun ExtractScreen(snackbar: SnackbarHostState) {
 
         Button(
             onClick = { pickFolder.launch(null) },
-            enabled = !running && archive != null &&
+            enabled = !running && archive != null && probe != null &&
                 probe?.kind != ArchiveProbe.Kind.UNKNOWN &&
                 (probe?.encrypted != true || password.isNotEmpty()),
             modifier = Modifier
@@ -787,7 +787,7 @@ private fun PasswordStrength(password: String) {
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth((score + 1) / 4f)
+                    .fillMaxWidth((score + 1) / 5f)
                     .height(6.dp)
                     .background(color, RoundedCornerShape(3.dp)),
             )
@@ -803,7 +803,7 @@ private fun scoreOf(password: String): Int {
     if (password.length >= 14) score++
     if (password.any { it.isDigit() } && password.any { it.isLetter() }) score++
     if (password.any { !it.isLetterOrDigit() }) score++
-    return score.coerceIn(0, 3)
+    return score.coerceIn(0, 4)
 }
 
 internal fun formatBytes(bytes: Long): String {

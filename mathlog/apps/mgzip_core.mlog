@@ -1,0 +1,272 @@
+module mgzip_core;
+
+// ===========================================================================
+// MGZ Guard — core archive logic, written in Mathlog.
+//
+// The Android app (android/app/src/main/java/com/tuta/mgzguard) keeps the
+// streaming/IO layer in Kotlin, but every pure decision is specified here in
+// Mathlog and locked by tests/mgzip_core.rs:
+//
+//   * entry-name sanitising and collision suffixes      (MgzPacker)
+//   * human readable sizes                              (formatBytes)
+//   * password scoring                                  (scoreOf)
+//   * MGZ1 header acceptance rules                      (MgzHeader::parse)
+//   * the LZ77 match search behind the DEFLATE stage    (compression core)
+//
+// Run it:      cargo run --bin mlc -- run apps/mgzip_core.mlog
+// Test it:     cargo test --test mgzip_core
+// ===========================================================================
+
+// --- integers to text -------------------------------------------------------
+// Mathlog has no builtin int->string conversion: strings are built from
+// characters, so the conversion is written out once and reused everywhere.
+
+fn digit_str(d: i64) -> string {
+    if d == 0 { return "0"; }
+    if d == 1 { return "1"; }
+    if d == 2 { return "2"; }
+    if d == 3 { return "3"; }
+    if d == 4 { return "4"; }
+    if d == 5 { return "5"; }
+    if d == 6 { return "6"; }
+    if d == 7 { return "7"; }
+    if d == 8 { return "8"; }
+    if d == 9 { return "9"; }
+    return "?";
+}
+
+fn int_str(n: i64) -> string {
+    if n < 0 {
+        return "-" + int_str(0 - n);
+    }
+    if n < 10 {
+        return digit_str(n);
+    }
+    return int_str(n / 10) + digit_str(n % 10);
+}
+
+// --- character classes ------------------------------------------------------
+// str_contains is the only character predicate available in the bootstrap
+// stdlib, so classes are expressed as searchable alphabets.
+
+fn is_digit(ch: string) -> bool {
+    return len(ch) == 1 && str_contains("0123456789", ch);
+}
+
+fn is_ascii_letter(ch: string) -> bool {
+    return len(ch) == 1
+        && str_contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", ch);
+}
+
+fn is_separator(ch: string) -> bool {
+    return ch == "/" || ch == "\\";
+}
+
+// --- archive entry names ----------------------------------------------------
+
+fn trim_spaces(text: string) -> string {
+    let n = len(text);
+    let mut start: i64 = 0;
+    while start < n && char_at(text, start) == " " {
+        start = start + 1;
+    }
+    let mut end = n;
+    while end > start && char_at(text, end - 1) == " " {
+        end = end - 1;
+    }
+    return str_slice(text, start, end);
+}
+
+/// Same rule as MgzPacker.sanitizeEntryName: separators become '_', the result
+/// is trimmed, and empty / "." / ".." fall back to "file".
+fn sanitize_name(raw: string) -> string {
+    let mut replaced = "";
+    let mut i: i64 = 0;
+    while i < len(raw) {
+        let ch = char_at(raw, i);
+        if is_separator(ch) {
+            replaced = replaced + "_";
+        } else {
+            replaced = replaced + ch;
+        }
+        i = i + 1;
+    }
+    let trimmed = trim_spaces(replaced);
+    if trimmed == "" || trimmed == "." || trimmed == ".." {
+        return "file";
+    }
+    return trimmed;
+}
+
+/// Same rule as MgzPacker.uniqueNames: the counter goes before the *last*
+/// extension, and a name without extension gets a bare suffix.
+fn collision_name(raw: string, counter: i64) -> string {
+    let cleaned = sanitize_name(raw);
+    let mut dot: i64 = -1;
+    let mut i = len(cleaned) - 1;
+    while i > 0 {
+        if char_at(cleaned, i) == "." {
+            dot = i;
+            break;
+        }
+        i = i - 1;
+    }
+    if dot <= 0 {
+        return cleaned + " (" + int_str(counter) + ")";
+    }
+    return str_slice(cleaned, 0, dot)
+        + " ("
+        + int_str(counter)
+        + ")"
+        + str_slice(cleaned, dot, len(cleaned));
+}
+
+// --- sizes ------------------------------------------------------------------
+
+fn scaled_one_decimal(bytes: i64, unit: i64) -> string {
+    let whole = bytes / unit;
+    let remainder = bytes % unit;
+    let mut tenths = (remainder * 10 + unit / 2) / unit;
+    let mut whole_part = whole;
+    if tenths == 10 {
+        whole_part = whole_part + 1;
+        tenths = 0;
+    }
+    return int_str(whole_part) + "." + digit_str(tenths);
+}
+
+/// Same output as the app's formatBytes (one decimal, binary units).
+fn format_size(bytes: i64) -> string {
+    if bytes < 0 { return "?"; }
+    if bytes < 1024 { return int_str(bytes) + " B"; }
+    if bytes < 1048576 { return scaled_one_decimal(bytes, 1024) + " KB"; }
+    if bytes < 1073741824 { return scaled_one_decimal(bytes, 1048576) + " MB"; }
+    if bytes < 1099511627776 { return scaled_one_decimal(bytes, 1073741824) + " GB"; }
+    return scaled_one_decimal(bytes, 1099511627776) + " TB";
+}
+
+// --- password policy --------------------------------------------------------
+
+/// 0..4, mirroring PasswordStrength.scoreOf in the app.
+fn password_score(password: string) -> i64 {
+    let n = len(password);
+    let mut score: i64 = 0;
+    if n >= 8 {
+        score = score + 1;
+    }
+    if n >= 14 {
+        score = score + 1;
+    }
+    let mut digits = false;
+    let mut letters = false;
+    let mut symbols = false;
+    let mut i: i64 = 0;
+    while i < n {
+        let ch = char_at(password, i);
+        if is_digit(ch) {
+            digits = true;
+        } else if is_ascii_letter(ch) {
+            letters = true;
+        } else {
+            symbols = true;
+        }
+        i = i + 1;
+    }
+    if digits && letters {
+        score = score + 1;
+    }
+    if symbols {
+        score = score + 1;
+    }
+    if score > 4 {
+        score = 4;
+    }
+    return score;
+}
+
+fn password_label(score: i64) -> string {
+    if score <= 1 { return "weak"; }
+    if score == 2 { return "medium"; }
+    if score == 3 { return "good"; }
+    return "strong";
+}
+
+// --- MGZ1 header rules ------------------------------------------------------
+
+/// Mirrors MgzHeader::parse: version 1, KDF >= 100000 iterations, and a chunk
+/// size in 1..=16 MiB. A failing archive is rejected before decryption.
+fn header_is_supported(magic_ok: bool, version: i64, iterations: i64, chunk: i64) -> bool {
+    if !magic_ok { return false; }
+    if version != 1 { return false; }
+    if iterations < 100000 { return false; }
+    if chunk <= 0 { return false; }
+    if chunk > 16777216 { return false; }
+    return true;
+}
+
+/// bit0 = encrypted, bit1 = deflated entries.
+fn header_flags(encrypted: bool) -> i64 {
+    if encrypted {
+        return 3;
+    }
+    return 2;
+}
+
+fn main() -> i32 {
+    // Entry names.
+    print(sanitize_name("../secret/report.pdf"));
+    print(sanitize_name("   "));
+    print(sanitize_name(".."));
+    print(collision_name("report.pdf", 2));
+    print(collision_name("README", 3));
+
+    // Sizes.
+    print(format_size(0));
+    print(format_size(1023));
+    print(format_size(1536));
+    print(format_size(1048576));
+    print(format_size(5263851520));
+
+    // Password scores and their label.
+    print(password_score("abc"));
+    print(password_score("abcdefgh"));
+    print(password_score("abcdefgh1"));
+    print(password_score("abcdefgh1!"));
+    print(password_score("correct-horse-battery-9"));
+    print(password_label(password_score("abcdefgh1!")));
+
+    // Header acceptance.
+    print(header_is_supported(true, 1, 210000, 65536));
+    print(header_is_supported(true, 2, 210000, 65536));
+    print(header_flags(true));
+    print(header_flags(false));
+
+    // LZ77: longest previous match for position 7 inside a 32-byte window.
+    // This is the search the DEFLATE stage performs on every block; keeping it
+    // here makes the compression decision testable without any I/O.
+    let data = [7, 7, 1, 2, 3, 7, 7, 1, 2, 3, 9];
+    let n = len(data);
+    let position: i64 = 7;
+    let window: i64 = 32;
+    let mut best_length: i64 = 0;
+    let mut best_distance: i64 = 0;
+    let mut candidate = position - 1;
+    while candidate >= 0 && position - candidate <= window {
+        if data[candidate] == data[position] {
+            let mut length: i64 = 0;
+            while position + length < n
+                && data[candidate + length] == data[position + length] {
+                length = length + 1;
+            }
+            if length > best_length {
+                best_length = length;
+                best_distance = position - candidate;
+            }
+        }
+        candidate = candidate - 1;
+    }
+    print(best_length);
+    print(best_distance);
+
+    return 0;
+}

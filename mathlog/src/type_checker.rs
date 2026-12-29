@@ -681,10 +681,25 @@ impl TypeChecker<'_> {
                 }
                 if let Some(enum_name) = &enum_scrutinee {
                     if !has_catch_all {
-                        let total = self.enum_variant_names(enum_name).map(|v| v.len()).unwrap_or(0);
-                        if covered.len() != total {
+                        // Counting arms is not enough: `match x { A => .., A => .. }`
+                        // has two arms for an enum with two variants and would pass
+                        // a length check while leaving `B` unhandled (runtime
+                        // "no match arm matched"). Every variant must be covered.
+                        let missing: Vec<String> = self
+                            .enum_variant_names(enum_name)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|variant| {
+                                let qualified = format!("{enum_name}.{variant}");
+                                !covered.iter().any(|arm| arm == &qualified)
+                            })
+                            .collect();
+                        if !missing.is_empty() {
                             return Err(MathlogError::at(
-                                format!("match on enum '{enum_name}' is not exhaustive"),
+                                format!(
+                                    "match on enum '{enum_name}' is not exhaustive: missing {}",
+                                    missing.join(", ")
+                                ),
                                 *span,
                             ));
                         }

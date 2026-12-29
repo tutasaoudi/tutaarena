@@ -1,10 +1,11 @@
-name: Android APK
+name: MGZ Guard — build & test
 
 on:
   push:
     branches: ["**"]
     paths:
       - "android/**"
+      - "mathlog/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -12,10 +13,45 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: mgz-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  mathlog:
+    name: Mathlog core tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mathlog
+    env:
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: "-C linker-features=-lld"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo test (language + MGZ core)
+        run: |
+          set +e
+          cargo test --all-targets 2>&1 | tee cargo.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            { echo "--- failures ---"; grep -n -E "^error|panicked|FAILED|failures:|assertion" cargo.log | head -40; echo "--- tail ---"; tail -n 20 cargo.log; } | sed 's/^/::error title=mathlog-tests::/'
+            exit "$status"
+          fi
+
+      - name: Run the MGZ core program
+        run: |
+          set +e
+          cargo run --quiet --bin mlc -- run apps/mgzip_core.mlog 2>&1 | tee run.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 60 run.log | sed 's/^/::error title=mathlog-run::/'
+            exit "$status"
+          fi
+
   build:
     name: Build APK
     runs-on: ubuntu-latest
@@ -38,7 +74,12 @@ jobs:
           bash ci/build.sh 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 80 build.log | sed 's/^/::error title=build::/'
+            {
+              echo "--- filtered diagnostics ---"
+              grep -n -E "^(e|w): |error:|error;|FAILURE|FAILED|What went wrong|Caused by|Unresolved|Expecting|Type mismatch|warning:" build.log | head -45
+              echo "--- tail ---"
+              tail -n 20 build.log
+            } | sed 's/^/::error title=build::/'
             exit "$status"
           fi
 
@@ -49,14 +90,14 @@ jobs:
           path: android/out/*.apk
           if-no-files-found: error
 
-      - name: Upload test report
+      - name: Upload build logs and test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-report
+          name: build-report
           path: |
-            android/app/build/reports/tests/
             android/build.log
+            android/app/build/reports/tests/
           if-no-files-found: ignore
 
       - name: Attach APKs to the release
@@ -70,8 +111,8 @@ jobs:
             * `MgzGuard-1.0.0-release.apk` — النسخة الموقّعة، ثبّتها على الجهاز.
             * `MgzGuard-1.0.0-debug.apk` — نسخة تطوير.
 
-            التشفير: AES-256-CTR + HMAC-SHA256، مفتاح مشتق بـ PBKDF2-HMAC-SHA256 (210,000 دورة)،
-            والضغط DEFLATE. تحقّق البصمة يتم قبل كتابة أي بيانات مفكوكة.
+            التشفير: AES-256-CTR + HMAC-SHA256، ومفتاح مشتق بـ PBKDF2-HMAC-SHA256
+            (210,000 دورة)، والضغط DEFLATE. تُتحقّق البصمة قبل كتابة أي بيانات مفكوكة.
           files: |
             android/out/MgzGuard-1.0.0-release.apk
             android/out/MgzGuard-1.0.0-debug.apk

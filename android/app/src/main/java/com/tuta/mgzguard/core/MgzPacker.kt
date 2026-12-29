@@ -72,7 +72,8 @@ object MgzPacker {
 
         try {
             val zipStream: OutputStream
-            val mac: javax.crypto.Mac?            if (password == null || password.isEmpty()) {
+            val mac: javax.crypto.Mac?
+            if (password == null || password.isEmpty()) {
                 zipStream = buffered
                 mac = null
             } else {
@@ -142,7 +143,7 @@ object MgzPacker {
         )
     }
 
-    /** Keeps `report.pdf` and `report.pdf` apart as `report.pdf` / `report (1).pdf`. */
+    /** Keeps `report.pdf` and `report.pdf` apart as `report.pdf` / `report (2).pdf`. */
     internal fun uniqueNames(rawNames: List<String>): List<String> {
         val seen = mutableSetOf<String>()
         return rawNames.map { raw ->

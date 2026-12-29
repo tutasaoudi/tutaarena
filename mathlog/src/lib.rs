@@ -711,6 +711,25 @@ true
     }
 
     #[test]
+    fn audit_17_enum_match_must_cover_every_variant_not_just_every_arm() {
+        // Regression: exhaustiveness used to compare the *number* of arms with
+        // the number of variants, so two arms for the same variant passed the
+        // check and the program died at run time with "no match arm matched".
+        let duplicate = "enum Color { Red, Green }\n\
+                         fn main() -> i32 { let c = Color.Red; \
+                         let n = match c { Color.Red => 1, Color.Red => 2 }; print(n); return 0; }";
+        let error = err(duplicate);
+        assert!(error.contains("not exhaustive"), "{error}");
+        assert!(error.contains("Green"), "the missing variant must be named: {error}");
+
+        // A complete match still type-checks and runs.
+        let complete = "enum Color { Red, Green }\n\
+                        fn main() -> i32 { let c = Color.Green; \
+                        let n = match c { Color.Red => 1, Color.Green => 2 }; print(n); return 0; }";
+        assert_eq!(out(complete), "2\n");
+    }
+
+    #[test]
     fn audit_16_for_loop_up_to_i64_max_terminates() {
         let src = "fn main() -> i32 { let hi: i64 = 9223372036854775807; let lo: i64 = 9223372036854775805; \
                    let mut n = 0; for i in lo..=hi { n = n + 1; } print(n); return 0; }";
