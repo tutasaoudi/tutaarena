@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mathlog — آلة حاسبة علمية</title>
+<style>
+  :root { --bg:#0f172a; --panel:#111827; --ink:#e5e7eb; --muted:#94a3b8; --accent:#22d3ee; --err:#f87171; --ok:#4ade80; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:1.2rem 1.5rem .6rem; border-bottom:1px solid #1f2937; }
+  header h1 { margin:0; font-size:1.4rem; }
+  header p { margin:.3rem 0 0; color:var(--muted); font-size:.9rem; }
+  main { max-width: 860px; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+  #history { background:var(--panel); border:1px solid #1f2937; border-radius:10px; padding:1rem; min-height:14rem; max-height:50vh; overflow:auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction:ltr; text-align:left; }
+  .line { padding:.15rem 0; white-space:pre-wrap; }
+  .in  { color:var(--muted); }
+  .res { color:var(--ok); font-weight:600; }
+  .error { color:var(--err); }
+  form { display:flex; gap:.5rem; margin-top:.8rem; direction:ltr; }
+  input { flex:1; font: 1.1rem ui-monospace, Menlo, Consolas, monospace; padding:.7rem .9rem; border-radius:8px; border:1px solid #334155; background:#0b1220; color:var(--ink); }
+  button { font-size:1rem; padding:.7rem 1.1rem; border-radius:8px; border:0; background:var(--accent); color:#06252b; font-weight:700; cursor:pointer; }
+  .pad { display:grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap:.4rem; margin-top:.8rem; direction:ltr; }
+  .pad button { background:#1e293b; color:var(--ink); font-weight:500; padding:.55rem .3rem; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .pad button.fn { background:#172554; }
+  details { margin-top:1.2rem; color:var(--muted); }
+  details pre { background:#020617; color:#cbd5e1; padding:.8rem; border-radius:8px; direction:ltr; text-align:left; white-space:pre-wrap; }
+  #vars { font-family: ui-monospace, Menlo, Consolas, monospace; direction:ltr; text-align:left; color:var(--muted); margin-top:.6rem; font-size:.9rem; }
+  footer { color:var(--muted); font-size:.8rem; text-align:center; padding:1rem; }
+  code { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧮 آلة حاسبة علمية — محرّكها مكتوب بلغة <span dir="ltr">Mathlog</span></h1>
+  <p>المحلّل اللغوي، الأولويات، الدوال العلمية (<code dir="ltr">exp/ln</code> بمتسلسلات)، والمتغيرات: كلّها في <code dir="ltr">examples/scicalc.mlog</code> مترجَمة إلى JavaScript عبر <code dir="ltr">mljs</code>.</p>
+</header>
+<main>
+  <div id="history" aria-live="polite"></div>
+  <div id="vars"></div>
+  <form id="f" autocomplete="off">
+    <input id="expr" placeholder="مثال: 2 + 3 * 4   |   x = sqrt(16) + 5!   |   sin(pi/2) ^ 2" autofocus>
+    <button type="submit">=</button>
+  </form>
+  <div class="pad" id="pad">
+    <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+    <button type="button" data-k=" / ">/</button><button type="button" data-k=" ^ ">^</button><button type="button" class="fn" data-k="sqrt(">sqrt</button>
+    <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+    <button type="button" data-k=" * ">*</button><button type="button" data-k="(">(</button><button type="button" class="fn" data-k="sin(">sin</button>
+    <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+    <button type="button" data-k=" - ">-</button><button type="button" data-k=")">)</button><button type="button" class="fn" data-k="cos(">cos</button>
+    <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="!">!</button>
+    <button type="button" data-k=" + ">+</button><button type="button" data-k="pi">π</button><button type="button" class="fn" data-k="tan(">tan</button>
+    <button type="button" class="fn" data-k="ln(">ln</button><button type="button" class="fn" data-k="log(">log</button><button type="button" class="fn" data-k="exp(">exp</button>
+    <button type="button" class="fn" data-k="pow(">pow</button><button type="button" data-k="e">e</button><button type="button" id="clr">C</button>
+  </div>
+
+  <details>
+    <summary>الدوال المدعومة</summary>
+    <pre dir="ltr">+ - * / % ^ !        (أولويات قياسية، ^ يميني، ! مضروب)
+sin cos tan asin acos atan        (راديان)   deg(x) rad(x)
+sqrt abs exp ln log log2 floor ceil round fact
+pow(a,b) min(a,b) max(a,b) atan2(y,x) hypot(a,b)
+pi  e  tau
+x = 2 + 3            تعريف متغير (يُعاد تقييمه كسولاً في نطاقه)</pre>
+  </details>
+
+  <details>
+    <summary>مخرجات <code dir="ltr">main()</code> الخاصة بالمثال (تنفَّذ عند تحميل الصفحة)</summary>
+    <pre id="out"></pre>
+  </details>
+</main>
+<footer>Mathlog → MIR → JavaScript · <span dir="ltr">github.com/drsaoudimo/mathlog</span></footer>
+
+<script src="app.js"></script>
+<script>
+(function () {
+  // ---- UI glue only: every calculation goes through the Mathlog engine ----
+  var env = "";
+  var history = document.getElementById("history");
+  var input = document.getElementById("expr");
+  var varsEl = document.getElementById("vars");
+
+  function fmt(v) {
+    if (typeof is_err === "function" && is_err(v)) return null;
+    var s = String(v);
+    if (s.indexOf("e") < 0 && s.length > 16) s = Number(v).toPrecision(12).replace(/\.?0+$/, "");
+    return s;
+  }
+  function add(text, cls) {
+    var d = document.createElement("div");
+    d.className = "line " + cls;
+    d.textContent = text;
+    history.appendChild(d);
+    history.scrollTop = history.scrollHeight;
+  }
+  function showVars() {
+    var names = [];
+    var re = /([A-Za-z_][A-Za-z0-9_]*)=([^;]*);/g, m, seen = {};
+    while ((m = re.exec(env))) { seen[m[1]] = m[2]; }
+    for (var k in seen) {
+      var v = fmt(calc(k, env));
+      names.push(k + " = " + (v === null ? "Error" : v));
+    }
+    varsEl.textContent = names.length ? "المتغيرات: " + names.join("   ") : "";
+  }
+  function run(line) {
+    line = line.trim();
+    if (!line) return;
+    add("› " + line, "in");
+    if (stmt_is_assign(line)) {
+      var name = stmt_name(line), expr = stmt_expr(line);
+      var msg = calc_check(expr, env);
+      if (msg !== "") { add("✗ " + msg, "error"); return; }
+      var v = fmt(calc(expr, env));
+      if (v === null) { add("✗ math error (division by zero, domain, overflow…)", "error"); return; }
+      env = env_set(env, name, expr);
+      add(name + " = " + v, "res");
+      showVars();
+      return;
+    }
+    var check = calc_check(line, env);
+    if (check !== "") { add("✗ " + check, "error"); return; }
+    var r = fmt(calc(line, env));
+    if (r === null) { add("✗ math error (division by zero, domain, overflow…)", "error"); return; }
+    add("= " + r, "res");
+  }
+
+  document.getElementById("f").addEventListener("submit", function (e) {
+    e.preventDefault();
+    run(input.value);
+    input.value = "";
+    input.focus();
+  });
+  document.getElementById("pad").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "clr") { input.value = ""; input.focus(); return; }
+    input.value += b.getAttribute("data-k");
+    input.focus();
+  });
+
+  if (typeof calc !== "function") {
+    add("app.js غير موجود — ولّده أولاً: bash web/scicalc/build.sh", "error");
+  } else {
+    add("جاهز. اكتب تعبيراً مثل  2 + 3 * 4  أو  x = sqrt(16) + 5!", "in");
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+fn is_leap(y: i64) -> bool {
+    return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+}
+
+fn day_of_year(y: i64, m: i64, d: i64) -> i64 {
+    let dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut doy = d;
+    let mut i: i64 = 0;
+    while i < m - 1 {
+        doy = doy + dim[i];
+        i = i + 1;
+    }
+    if is_leap(y) && m > 2 {
+        doy = doy + 1;
+    }
+    return doy;
+}
+
+fn hour_angle(zenith_deg: f64, lat_rad: f64, decl_rad: f64) -> f64 {
+    let z_rad = zenith_deg * (pi() / 180.0);
+    let cos_h = (cos(z_rad) - sin(lat_rad) * sin(decl_rad))
+        / (cos(lat_rad) * cos(decl_rad));
+    let mut c = cos_h;
+    if cos_h > 1.0 {
+        c = 1.0;
+    }
+    if cos_h < -1.0 {
+        c = -1.0;
+    }
+    return acos(c) * (180.0 / pi());
+}
+
+fn adhan(
+    year: i64,
+    month: i64,
+    day: i64,
+    lat: f64,
+    lon: f64,
+    tz: f64,
+    fajr_deg: f64,
+    isha_deg: f64,
+    asr_factor: f64,
+) {
+    let doy_i = day_of_year(year, month, day);
+    let doy: f64 = doy_i;
+    let gamma = 2.0 * pi() / 365.0 * (doy - 1.0);
+    let decl = 0.006918
+        - 0.399912 * cos(gamma)
+        + 0.070257 * sin(gamma)
+        - 0.006758 * cos(2.0 * gamma)
+        + 0.000907 * sin(2.0 * gamma)
+        - 0.002697 * cos(3.0 * gamma)
+        + 0.00148 * sin(3.0 * gamma);
+    let eqtime = 229.18 * (0.000075
+        + 0.001868 * cos(gamma)
+        - 0.032077 * sin(gamma)
+        - 0.014615 * cos(2.0 * gamma)
+        - 0.040849 * sin(2.0 * gamma));
+    let lat_rad = lat * (pi() / 180.0);
+    let solar_noon = 720.0 - 4.0 * lon - eqtime + tz * 60.0;
+
+    let dhuhr = solar_noon + 1.0;
+    let mut noon_alt = pi() / 2.0 - lat_rad + decl;
+    if lat_rad < decl {
+        // sun is north of the zenith at noon
+        noon_alt = pi() / 2.0 + lat_rad - decl;
+    }
+    let tan_noon = tan(noon_alt);
+    let alpha_asr = atan(tan_noon / (asr_factor * tan_noon + 1.0));
+    let asr_zenith = 90.0 - alpha_asr * (180.0 / pi());
+    let asr = solar_noon + hour_angle(asr_zenith, lat_rad, decl) * 4.0;
+    let maghrib = solar_noon + hour_angle(90.833, lat_rad, decl) * 4.0;
+    let fajr = solar_noon - hour_angle(90.0 + fajr_deg, lat_rad, decl) * 4.0;
+    let isha = solar_noon + hour_angle(90.0 + isha_deg, lat_rad, decl) * 4.0;
+
+    print("Fajr: " + format_hm(fajr));
+    print("Dhuhr: " + format_hm(dhuhr));
+    print("Asr: " + format_hm(asr));
+    print("Maghrib: " + format_hm(maghrib));
+    print("Isha: " + format_hm(isha));
+}
+
+fn main() -> i32 {
+    adhan(2026, 12, 28, 30.0444, 31.2357, 2.0, 18.0, 17.0, 1.0);
+    return 0;
+}

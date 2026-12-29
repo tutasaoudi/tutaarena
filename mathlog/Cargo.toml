@@ -1,0 +1,20 @@
+[package]
+name = "mathlog"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Mathlog bootstrap language core: lexer, parser, AST and interpreter"
+
+[lib]
+name = "mathlog"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mlc"
+path = "src/bin/mlc.rs"
+
+[[bin]]
+name = "mlrepl"
+path = "src/bin/mlrepl.rs"
+
+[dependencies]

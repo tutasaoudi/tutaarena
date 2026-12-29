@@ -1,0 +1,41 @@
+module main;
+
+fn main() -> i32 {
+    // exclusive: 0..5 -> 0+1+2+3+4 = 10
+    let mut sum: i32 = 0;
+    for i in 0..5 {
+        sum = sum + i;
+    }
+    print(sum);            // 10
+
+    // inclusive: 1..=5 -> 1+2+3+4+5 = 15
+    let mut total: i32 = 0;
+    for j in 1..=5 {
+        total = total + j;
+    }
+    print(total);          // 15
+
+    // break/continue: evens in 0..10, skip odd, stop before 8 -> 0+2+4+6 = 12
+    let mut evens: i32 = 0;
+    for k in 0..10 {
+        if k % 2 == 1 {
+            continue;
+        }
+        if k == 8 {
+            break;
+        }
+        evens = evens + k;
+    }
+    print(evens);          // 12
+
+    // nested: multiplication table 2..4 x 3..5 (exclusive) -> sum of products
+    let mut nested: i32 = 0;
+    for a in 2..4 {
+        for b in 3..5 {
+            nested = nested + a * b;
+        }
+    }
+    print(nested);         // (2*3+2*4)+(3*3+3*4) = 14+21 = 35
+
+    return 0;
+}

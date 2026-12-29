@@ -1,0 +1,107 @@
+module mini_lexer;
+
+use "../stdlib/core.mlog";
+
+// A minimal bootstrap lexer written in Mathlog itself.
+// Supports identifiers, keywords, integers, strings ("..."),
+// single-line comments (// ...), operators, and punctuation.
+
+fn is_whitespace(ch: string) -> bool {
+    return ch == " " || ch == "\t" || ch == "\n" || ch == "\r";
+}
+
+fn is_digit(ch: string) -> bool {
+    return str_contains("0123456789", ch);
+}
+
+fn is_alpha(ch: string) -> bool {
+    return str_contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", ch);
+}
+
+fn is_alnum(ch: string) -> bool {
+    return is_alpha(ch) || is_digit(ch);
+}
+
+fn is_keyword(word: string) -> bool {
+    return word == "let" || word == "fn" || word == "if" || word == "else"
+        || word == "while" || word == "return" || word == "use";
+}
+
+fn tokenize(source: string) -> i64 {
+    let n = len(source);
+    let mut i: i64 = 0;
+    let mut count: i64 = 0;
+
+    while i < n {
+        let ch = char_at(source, i);
+
+        if is_whitespace(ch) {
+            i = i + 1;
+        } else if ch == "/" && (i + 1) < n && char_at(source, i + 1) == "/" {
+            // Skip single-line comment until newline or end of input.
+            while i < n && char_at(source, i) != "\n" {
+                i = i + 1;
+            }
+        } else if ch == "\"" {
+            // Read string literal (handles escaped quote \").
+            i = i + 1;
+            let start = i;
+            while i < n && char_at(source, i) != "\"" {
+                if char_at(source, i) == "\\" && (i + 1) < n {
+                    i = i + 2;
+                } else {
+                    i = i + 1;
+                }
+            }
+            let text = str_slice(source, start, i);
+            print_raw("STR:");
+            print(text);
+            count = count + 1;
+            if i < n {
+                i = i + 1;
+            }
+        } else if is_alpha(ch) {
+            let start = i;
+            while i < n && is_alnum(char_at(source, i)) {
+                i = i + 1;
+            }
+            let word = str_slice(source, start, i);
+            if is_keyword(word) {
+                print_raw("KW:");
+            } else {
+                print_raw("ID:");
+            }
+            print(word);
+            count = count + 1;
+        } else if is_digit(ch) {
+            let start = i;
+            while i < n && is_digit(char_at(source, i)) {
+                i = i + 1;
+            }
+            let num = str_slice(source, start, i);
+            print_raw("NUM:");
+            print(num);
+            count = count + 1;
+        } else if str_contains("+-*/=<>", ch) {
+            print_raw("OP:");
+            print(ch);
+            count = count + 1;
+            i = i + 1;
+        } else {
+            print_raw("PUNCT:");
+            print(ch);
+            count = count + 1;
+            i = i + 1;
+        }
+    }
+
+    return count;
+}
+
+fn main() -> i32 {
+    let sample = "let msg = \"hi\"; // comment\nlet x = 42 + 10;";
+    let total = tokenize(sample);
+    print_raw("TOTAL:");
+    print(total);
+    return 0;
+}

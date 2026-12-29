@@ -32,56 +32,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
+      - name: Build, test and package
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Generate Gradle wrapper
-        run: gradle wrapper --gradle-version 8.9 --distribution-type bin
-
-      - name: Unit tests (archive format + crypto)
-        run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
-
-      - name: Publish test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: unit-test-report
-          path: android/app/build/reports/tests/
-          if-no-files-found: ignore
-
-      - name: Generate signing key
-        id: keystore
-        run: |
-          keytool -genkeypair -v \
-            -keystore "$GITHUB_WORKSPACE/android/ci-release.keystore" \
-            -storepass mgzguard-ci-pass \
-            -keypass mgzguard-ci-pass \
-            -alias mgzguard \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=MGZ Guard CI, OU=Build, O=tutaarena, L=Dubai, C=AE"
-
-      - name: Build debug + release APKs
-        env:
-          MGZ_KEYSTORE: ${{ github.workspace }}/android/ci-release.keystore
-          MGZ_STORE_PASSWORD: mgzguard-ci-pass
-          MGZ_KEY_ALIAS: mgzguard
-          MGZ_KEY_PASSWORD: mgzguard-ci-pass
-        run: |
-          ./gradlew :app:assembleDebug :app:assembleRelease --no-daemon --console=plain
-          mkdir -p out
-          cp app/build/outputs/apk/debug/*.apk out/MgzGuard-1.0.0-debug.apk
-          cp app/build/outputs/apk/release/*.apk out/MgzGuard-1.0.0-release.apk
-          ls -lh out
+          set +e
+          bash ci/build.sh 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 80 build.log | sed 's/^/::error title=build::/'
+            exit "$status"
+          fi
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
@@ -90,18 +49,29 @@ jobs:
           path: android/out/*.apk
           if-no-files-found: error
 
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: |
+            android/app/build/reports/tests/
+            android/build.log
+          if-no-files-found: ignore
+
       - name: Attach APKs to the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: mgzguard-v1.0.0
           name: MGZ Guard 1.0.0 — APK
           body: |
-            تطبيق أندرويد لضغط الملفات وحمايتها بكلمة سر (MGZ1).
+            تطبيق أندرويد لضغط الملفات وحمايتها بكلمة سر (صيغة MGZ1).
 
-            * `MgzGuard-1.0.0-release.apk` — نسخة موقّعة (ثبّتها على الجهاز).
+            * `MgzGuard-1.0.0-release.apk` — النسخة الموقّعة، ثبّتها على الجهاز.
             * `MgzGuard-1.0.0-debug.apk` — نسخة تطوير.
 
-            التشفير: AES-256-CTR + HMAC-SHA256، مفتاح من PBKDF2-HMAC-SHA256 (210,000 دورة).
+            التشفير: AES-256-CTR + HMAC-SHA256، مفتاح مشتق بـ PBKDF2-HMAC-SHA256 (210,000 دورة)،
+            والضغط DEFLATE. تحقّق البصمة يتم قبل كتابة أي بيانات مفكوكة.
           files: |
             android/out/MgzGuard-1.0.0-release.apk
             android/out/MgzGuard-1.0.0-debug.apk

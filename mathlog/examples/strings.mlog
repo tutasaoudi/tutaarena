@@ -1,0 +1,11 @@
+module main;
+
+fn main() -> i32 {
+    let text = "Mathlog";
+    print(len(text));
+    print(char_at(text, 0));
+    print(str_slice(text, 0, 4));
+    print(str_slice(text, 4, 7));
+    print(str_contains(text, "log"));
+    return 0;
+}

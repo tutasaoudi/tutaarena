@@ -1,0 +1,42 @@
+module main;
+
+enum Color {
+    Red,
+    Green,
+    Blue,
+}
+
+enum Shape {
+    Circle(f64),
+    Rect(f64, f64),
+}
+
+fn area(s: Shape) -> f64 {
+    return match s {
+        Shape::Circle(r) => r * r * 2.0,
+        Shape::Rect(w, h) => w * h,
+    };
+}
+
+fn name(c: Color) -> string {
+    return match c {
+        Color::Red => "red",
+        Color::Green => "green",
+        Color::Blue => "blue",
+    };
+}
+
+fn main() -> i64 {
+    let c = Shape::Circle(2.0);
+    let r = Shape::Rect(3.0, 4.0);
+    print(area(c));
+    print(area(r));
+    print(name(Color::Green));
+    let mut color = Color::Blue;
+    match color {
+        Color::Red => print("red"),
+        Color::Green => print("green"),
+        Color::Blue => print("blue"),
+    };
+    return 0;
+}

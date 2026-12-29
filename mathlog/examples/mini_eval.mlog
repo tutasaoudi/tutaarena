@@ -1,0 +1,198 @@
+module mini_eval;
+
+use "../stdlib/core.mlog";
+
+// A tiny self-hosted statement & expression evaluator written in Mathlog.
+// Supports a real variable environment so sequential `let` statements can
+// reference previously defined variables.
+
+struct Env {
+    name0: string,
+    val0: i64,
+    name1: string,
+    val1: i64,
+    name2: string,
+    val2: i64,
+    name3: string,
+    val3: i64,
+    count: i64,
+}
+
+struct EvalState {
+    src: string,
+    pos: i64,
+    value: i64,
+    env: Env,
+}
+
+fn empty_env() -> Env {
+    return Env {
+        name0: "", val0: 0,
+        name1: "", val1: 0,
+        name2: "", val2: 0,
+        name3: "", val3: 0,
+        count: 0,
+    };
+}
+
+fn env_get(env: Env, name: string) -> i64 {
+    if env.count > 0 && env.name0 == name { return env.val0; }
+    if env.count > 1 && env.name1 == name { return env.val1; }
+    if env.count > 2 && env.name2 == name { return env.val2; }
+    if env.count > 3 && env.name3 == name { return env.val3; }
+    return 0;
+}
+
+fn env_set(env: Env, name: string, val: i64) -> Env {
+    let mut e = env;
+    if e.count == 0 { e.name0 = name; e.val0 = val; e.count = 1; return e; }
+    if e.count == 1 { e.name1 = name; e.val1 = val; e.count = 2; return e; }
+    if e.count == 2 { e.name2 = name; e.val2 = val; e.count = 3; return e; }
+    e.name3 = name;
+    e.val3 = val;
+    e.count = 4;
+    return e;
+}
+
+fn is_ident_char(ch: string) -> bool {
+    return str_contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789", ch);
+}
+
+fn skip_ws(state: EvalState) -> EvalState {
+    let n = len(state.src);
+    let mut p = state.pos;
+    while p < n && (char_at(state.src, p) == " " || char_at(state.src, p) == "\t") {
+        p = p + 1;
+    }
+    return EvalState { src: state.src, pos: p, value: state.value, env: state.env };
+}
+
+fn digit_val(ch: string) -> i64 {
+    if ch == "0" { return 0; }
+    if ch == "1" { return 1; }
+    if ch == "2" { return 2; }
+    if ch == "3" { return 3; }
+    if ch == "4" { return 4; }
+    if ch == "5" { return 5; }
+    if ch == "6" { return 6; }
+    if ch == "7" { return 7; }
+    if ch == "8" { return 8; }
+    return 9;
+}
+
+fn read_int(state: EvalState) -> EvalState {
+    let s = skip_ws(state);
+    let n = len(s.src);
+    let mut p = s.pos;
+    let mut acc: i64 = 0;
+    while p < n && str_contains("0123456789", char_at(s.src, p)) {
+        acc = acc * 10 + digit_val(char_at(s.src, p));
+        p = p + 1;
+    }
+    return EvalState { src: s.src, pos: p, value: acc, env: s.env };
+}
+
+fn read_factor(state: EvalState) -> EvalState {
+    let s = skip_ws(state);
+    let n = len(s.src);
+    if s.pos < n && char_at(s.src, s.pos) == "(" {
+        let inner = read_expr(EvalState { src: s.src, pos: s.pos + 1, value: 0, env: s.env });
+        let after = skip_ws(inner);
+        let mut next_pos = after.pos;
+        if after.pos < n && char_at(after.src, after.pos) == ")" {
+            next_pos = after.pos + 1;
+        }
+        return EvalState { src: after.src, pos: next_pos, value: after.value, env: after.env };
+    }
+    if s.pos < n && str_contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", char_at(s.src, s.pos)) {
+        let start = s.pos;
+        let mut p = s.pos;
+        while p < n && is_ident_char(char_at(s.src, p)) {
+            p = p + 1;
+        }
+        let name = str_slice(s.src, start, p);
+        return EvalState { src: s.src, pos: p, value: env_get(s.env, name), env: s.env };
+    }
+    return read_int(s);
+}
+
+fn read_term(state: EvalState) -> EvalState {
+    let mut cur = read_factor(state);
+    let n = len(cur.src);
+    let mut done = false;
+    while !done {
+        cur = skip_ws(cur);
+        if cur.pos < n {
+            let op = char_at(cur.src, cur.pos);
+            if op == "*" || op == "/" {
+                let left = cur.value;
+                let rhs = read_factor(EvalState { src: cur.src, pos: cur.pos + 1, value: 0, env: cur.env });
+                let mut result = left / rhs.value;
+                if op == "*" {
+                    result = left * rhs.value;
+                }
+                cur = EvalState { src: rhs.src, pos: rhs.pos, value: result, env: rhs.env };
+            } else {
+                done = true;
+            }
+        } else {
+            done = true;
+        }
+    }
+    return cur;
+}
+
+fn read_expr(state: EvalState) -> EvalState {
+    let mut cur = read_term(state);
+    let n = len(cur.src);
+    let mut done = false;
+    while !done {
+        cur = skip_ws(cur);
+        if cur.pos < n {
+            let op = char_at(cur.src, cur.pos);
+            if op == "+" || op == "-" {
+                let left = cur.value;
+                let rhs = read_term(EvalState { src: cur.src, pos: cur.pos + 1, value: 0, env: cur.env });
+                let mut result = left - rhs.value;
+                if op == "+" {
+                    result = left + rhs.value;
+                }
+                cur = EvalState { src: rhs.src, pos: rhs.pos, value: result, env: rhs.env };
+            } else {
+                done = true;
+            }
+        } else {
+            done = true;
+        }
+    }
+    return cur;
+}
+
+fn eval_statement(env: Env, stmt: string) -> Env {
+    if starts_with(stmt, "let ") {
+        let mut i: i64 = 4;
+        let n = len(stmt);
+        while i < n && char_at(stmt, i) != "=" {
+            i = i + 1;
+        }
+        let name = str_slice(stmt, 4, i);
+        let rhs = read_expr(EvalState { src: stmt, pos: i + 1, value: 0, env: env });
+        print_raw("LET:");
+        print_raw(name);
+        print_raw("=");
+        print(rhs.value);
+        return env_set(env, name, rhs.value);
+    }
+    let res = read_expr(EvalState { src: stmt, pos: 0, value: 0, env: env });
+    print_raw("VAL:");
+    print(res.value);
+    return env;
+}
+
+fn main() -> i32 {
+    let mut env = empty_env();
+    env = eval_statement(env, "let x=2+3*4;");
+    env = eval_statement(env, "let y=x*2+5;");
+    env = eval_statement(env, "y-3");
+    return 0;
+}

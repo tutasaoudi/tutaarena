@@ -1,0 +1,22 @@
+module main;
+
+// First app in mathlog: FizzBuzz 1..30 with a reusable helper.
+
+fn is_divisible(n: i32, d: i32) -> bool {
+    return n % d == 0;
+}
+
+fn main() -> i32 {
+    for i in 1..=30 {
+        if is_divisible(i, 15) {
+            print("FizzBuzz");
+        } else if is_divisible(i, 3) {
+            print("Fizz");
+        } else if is_divisible(i, 5) {
+            print("Buzz");
+        } else {
+            print(i);
+        }
+    }
+    return 0;
+}

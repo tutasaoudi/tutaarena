@@ -1,0 +1,57 @@
+module main;
+
+// ---------------------------------------------------------------
+// Capabilities manifest: my programs, my skills, my requirements —
+// expressed in the mathlog language itself.
+// ---------------------------------------------------------------
+
+fn check(ok: bool, label: string) -> bool {
+    if ok {
+        print("OK   " + label);
+        return true;
+    } else {
+        print("TODO " + label);
+        return false;
+    }
+}
+
+fn main() -> i32 {
+    // My programs (built artifacts / features)
+    let programs = [
+        "mathlog for-loop (lexer .. parser .. MIR)",
+        "first app: FizzBuzz 1..30 with helper",
+        "GitHub commit & push (drsaoudimo/face-ads)",
+        "YouTube uploader (idempotent, quota-aware)",
+    ];
+
+    // My skills (capabilities)
+    let skills = [
+        "language design & semantics",
+        "compiler / interpreter pipelines",
+        "web deployment (Vercel)",
+        "media automation",
+    ];
+
+    print("== Programs ==");
+    for i in 0..len(programs) {
+        print("- " + programs[i]);
+    }
+
+    print("== Skills ==");
+    for i in 0..len(skills) {
+        print("- " + skills[i]);
+    }
+
+    print("== Requirements ==");
+    let mut done: i32 = 0;
+    if check(true, "for-loop implemented in mathlog") { done = done + 1; }
+    if check(true, "first app written in mathlog") { done = done + 1; }
+    if check(true, "GitHub connected & changes pushed") { done = done + 1; }
+    if check(false, "app deployed on Vercel") { done = done + 1; }
+    if check(false, "YouTube uploads resumed (daily quota)") { done = done + 1; }
+
+    print("done: " );
+    print(done);
+    print("of 5 requirements");
+    return 0;
+}

@@ -1,0 +1,29 @@
+module main;
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+struct Vec2 {
+    x: f64,
+    y: f64,
+}
+
+fn sum(p: Point, q: Point) -> i64 {
+    return p.x + q.x + p.y + q.y;
+}
+
+fn main() -> i64 {
+    let p = Point { x: 3, y: 4 };
+    let q = Point { x: 10, y: 20 };
+    print(p.x);
+    print(p.y);
+    print(sum(p, q));
+    let v = Vec2 { x: 1.5, y: 2.5 };
+    print(v.x + v.y);
+    let mut p2 = Point { x: 1, y: 2 };
+    p2.x = 100;
+    print(p2.x);
+    return 0;
+}

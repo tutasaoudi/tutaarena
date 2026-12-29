@@ -1,0 +1,23 @@
+module main;
+
+// foreach: iterate elements of an array (immutable per-iteration binding).
+fn main() -> i32 {
+    let fruits = ["apple", "banana", "cherry"];
+    foreach f in fruits {
+        print(f);
+    }
+
+    // break/continue + compound assignment inside foreach
+    let mut sum: i32 = 0;
+    foreach n in [1, 2, 3, 4, 5, 6, 7, 8] {
+        if n % 2 == 1 {
+            continue;
+        }
+        if n > 6 {
+            break;
+        }
+        sum += n;      // 2 + 4 + 6 = 12
+    }
+    print(sum);
+    return 0;
+}

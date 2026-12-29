@@ -1,0 +1,889 @@
+module scicalc;
+
+// =====================================================================
+//  Mathlog Scientific Calculator — the whole engine is written in Mathlog.
+//
+//  Grammar (recursive descent, pure functions, no mutable shared state):
+//      expr    := term (("+" | "-") term)*
+//      term    := unary (("*" | "/" | "%") unary)*
+//      unary   := ("-" | "+") unary | power
+//      power   := postfix ("^" unary)?              // right associative
+//      postfix := atom ("!")*                       // factorial
+//      atom    := number | "(" expr ")" | ident "(" args ")" | ident
+//
+//  Two function families walk the same grammar:
+//      end_*  -> position just after the construct, or -1 on a syntax error
+//      val_*  -> numeric value of the construct (err_value() on math error)
+//
+//  Variables live in an environment string: "x=2+3*4;y=x*2;".
+//  A variable is evaluated lazily inside the environment prefix that
+//  precedes its own definition, so `x=x+1` works and cycles are impossible.
+//
+//  Public API (used by the web page through the JS backend):
+//      calc_check(src, env) -> ""  or an error message
+//      calc(src, env)       -> f64 (err_value() if the math failed)
+//      is_err(v)            -> bool
+//      stmt_is_assign(line) / stmt_name(line) / stmt_expr(line)
+//      env_set(env, name, expr) -> new env string
+// =====================================================================
+
+// ------------------------------------------------------------ helpers
+
+fn err_value() -> f64 {
+    let big = 100000000000000000000.0;
+    let mut v = 1.0;
+    let mut i: i64 = 0;
+    while i < 15 {
+        v = v * big;
+        i = i + 1;
+    }
+    return v;
+}
+
+fn is_err(v: f64) -> bool {
+    if v != v {
+        return true;
+    }
+    let limit = err_value();
+    return v >= limit || v <= 0.0 - limit;
+}
+
+fn ln2() -> f64 {
+    return 0.6931471805599453;
+}
+
+fn euler() -> f64 {
+    return 2.718281828459045;
+}
+
+fn fabs(x: f64) -> f64 {
+    if x < 0.0 {
+        return 0.0 - x;
+    }
+    return x;
+}
+
+fn pow10_i(k: i64) -> f64 {
+    let mut v = 1.0;
+    let mut i: i64 = 0;
+    if k >= 0 {
+        while i < k {
+            v = v * 10.0;
+            i = i + 1;
+        }
+    } else {
+        while i > k {
+            v = v / 10.0;
+            i = i - 1;
+        }
+    }
+    return v;
+}
+
+// character access that never goes out of bounds
+fn ch(src: string, pos: i64) -> string {
+    if pos < 0 || pos >= len(src) {
+        return "";
+    }
+    return char_at(src, pos);
+}
+
+fn is_digit(c: string) -> bool {
+    if c == "" {
+        return false;
+    }
+    return str_contains("0123456789", c);
+}
+
+fn is_alpha(c: string) -> bool {
+    if c == "" {
+        return false;
+    }
+    return str_contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", c);
+}
+
+fn is_alnum(c: string) -> bool {
+    return is_alpha(c) || is_digit(c);
+}
+
+fn is_space(c: string) -> bool {
+    return c == " " || c == "\t";
+}
+
+fn skip_ws(src: string, pos: i64) -> i64 {
+    let mut p = pos;
+    while is_space(ch(src, p)) {
+        p = p + 1;
+    }
+    return p;
+}
+
+fn digit_val(c: string) -> i64 {
+    if c == "0" { return 0; }
+    if c == "1" { return 1; }
+    if c == "2" { return 2; }
+    if c == "3" { return 3; }
+    if c == "4" { return 4; }
+    if c == "5" { return 5; }
+    if c == "6" { return 6; }
+    if c == "7" { return 7; }
+    if c == "8" { return 8; }
+    return 9;
+}
+
+fn find_char(src: string, c: string, from: i64) -> i64 {
+    let n = len(src);
+    let mut p = from;
+    while p < n {
+        if char_at(src, p) == c {
+            return p;
+        }
+        p = p + 1;
+    }
+    return -1;
+}
+
+// ------------------------------------------------------------ numbers
+
+fn end_digits(src: string, pos: i64) -> i64 {
+    let mut p = pos;
+    while is_digit(ch(src, p)) {
+        p = p + 1;
+    }
+    return p;
+}
+
+fn end_number(src: string, pos: i64) -> i64 {
+    let mut p = end_digits(src, pos);
+    let int_len = p - pos;
+    let mut frac_len: i64 = 0;
+    if ch(src, p) == "." {
+        let q = end_digits(src, p + 1);
+        frac_len = q - (p + 1);
+        p = q;
+    }
+    if int_len == 0 && frac_len == 0 {
+        return -1;
+    }
+    let ec = ch(src, p);
+    if ec == "e" || ec == "E" {
+        let mut q = p + 1;
+        let sign = ch(src, q);
+        if sign == "+" || sign == "-" {
+            q = q + 1;
+        }
+        if is_digit(ch(src, q)) {
+            p = end_digits(src, q);
+        }
+    }
+    return p;
+}
+
+fn val_number(src: string, pos: i64) -> f64 {
+    let mut p = pos;
+    let mut acc: f64 = 0.0;
+    while is_digit(ch(src, p)) {
+        acc = acc * 10.0 + (digit_val(ch(src, p)) as f64);
+        p = p + 1;
+    }
+    if ch(src, p) == "." {
+        p = p + 1;
+        let mut frac: f64 = 0.0;
+        let mut count: i64 = 0;
+        while is_digit(ch(src, p)) {
+            frac = frac * 10.0 + (digit_val(ch(src, p)) as f64);
+            count = count + 1;
+            p = p + 1;
+        }
+        if count > 0 {
+            acc = acc + frac / pow10_i(count);
+        }
+    }
+    let ec = ch(src, p);
+    if ec == "e" || ec == "E" {
+        let mut q = p + 1;
+        let mut neg = false;
+        let sign = ch(src, q);
+        if sign == "+" {
+            q = q + 1;
+        }
+        if sign == "-" {
+            q = q + 1;
+            neg = true;
+        }
+        if is_digit(ch(src, q)) {
+            let mut ex: i64 = 0;
+            while is_digit(ch(src, q)) {
+                ex = ex * 10 + digit_val(ch(src, q));
+                q = q + 1;
+            }
+            if ex > 400 {
+                ex = 400;
+            }
+            if neg {
+                acc = acc / pow10_i(ex);
+            } else {
+                acc = acc * pow10_i(ex);
+            }
+        }
+    }
+    return acc;
+}
+
+// ------------------------------------------------------------ identifiers
+
+fn end_ident(src: string, pos: i64) -> i64 {
+    if is_alpha(ch(src, pos)) {
+        let mut p = pos + 1;
+        while is_alnum(ch(src, p)) {
+            p = p + 1;
+        }
+        return p;
+    }
+    return -1;
+}
+
+// 1 = one argument, 2 = two arguments, 0 = not a function
+fn fn_arity(name: string) -> i64 {
+    if name == "sin" || name == "cos" || name == "tan" { return 1; }
+    if name == "asin" || name == "acos" || name == "atan" { return 1; }
+    if name == "sqrt" || name == "abs" || name == "exp" { return 1; }
+    if name == "ln" || name == "log" || name == "log2" { return 1; }
+    if name == "floor" || name == "ceil" || name == "round" { return 1; }
+    if name == "fact" || name == "deg" || name == "rad" { return 1; }
+    if name == "pow" || name == "min" || name == "max" { return 2; }
+    if name == "atan2" || name == "hypot" { return 2; }
+    return 0;
+}
+
+fn is_const(name: string) -> bool {
+    return name == "pi" || name == "e" || name == "tau";
+}
+
+fn const_val(name: string) -> f64 {
+    if name == "pi" {
+        return pi();
+    }
+    if name == "tau" {
+        return 2.0 * pi();
+    }
+    return euler();
+}
+
+// ------------------------------------------------------------ math library
+// (exp / ln / pow are implemented here, in Mathlog, with series expansions)
+
+fn ml_exp(x: f64) -> f64 {
+    if is_err(x) {
+        return x;
+    }
+    if x > 710.0 {
+        return err_value();
+    }
+    if x < -745.0 {
+        return 0.0;
+    }
+    // x = k*ln2 + r  with |r| <= ln2/2
+    let k = round(x / ln2()) as f64;
+    let r = x - k * ln2();
+    let mut term = 1.0;
+    let mut sum = 1.0;
+    let mut i = 1.0;
+    while i < 30.0 {
+        term = term * r / i;
+        sum = sum + term;
+        i = i + 1.0;
+    }
+    let mut result = sum;
+    let mut j = 0.0;
+    if k >= 0.0 {
+        while j < k {
+            result = result * 2.0;
+            j = j + 1.0;
+        }
+    } else {
+        while j > k {
+            result = result / 2.0;
+            j = j - 1.0;
+        }
+    }
+    return result;
+}
+
+fn ml_ln(x: f64) -> f64 {
+    if is_err(x) {
+        return x;
+    }
+    if x <= 0.0 {
+        return err_value();
+    }
+    // x = m * 2^k  with m in [1, 2)
+    let mut m = x;
+    let mut k = 0.0;
+    while m >= 2.0 {
+        m = m / 2.0;
+        k = k + 1.0;
+    }
+    while m < 1.0 {
+        m = m * 2.0;
+        k = k - 1.0;
+    }
+    // ln(m) = 2 * atanh((m-1)/(m+1))
+    let y = (m - 1.0) / (m + 1.0);
+    let y2 = y * y;
+    let mut term = y;
+    let mut sum = 0.0;
+    let mut i = 1.0;
+    while i < 60.0 {
+        sum = sum + term / i;
+        term = term * y2;
+        i = i + 2.0;
+    }
+    return 2.0 * sum + k * ln2();
+}
+
+fn ml_pow(a: f64, b: f64) -> f64 {
+    if is_err(a) || is_err(b) {
+        return err_value();
+    }
+    if b == 0.0 {
+        return 1.0;
+    }
+    if a == 0.0 {
+        if b > 0.0 {
+            return 0.0;
+        }
+        return err_value();
+    }
+    let bi = round(b) as f64;
+    if bi == b && fabs(b) <= 1000000.0 {
+        // integer exponent: exponentiation by squaring
+        let mut n = fabs(b);
+        let mut base = a;
+        let mut result = 1.0;
+        while n > 0.0 {
+            let half = floor(n / 2.0) as f64;
+            if n - 2.0 * half == 1.0 {
+                result = result * base;
+            }
+            base = base * base;
+            n = half;
+        }
+        if b < 0.0 {
+            if result == 0.0 {
+                return err_value();
+            }
+            return 1.0 / result;
+        }
+        return result;
+    }
+    if a < 0.0 {
+        return err_value();
+    }
+    return ml_exp(b * ml_ln(a));
+}
+
+fn ml_fact(x: f64) -> f64 {
+    if is_err(x) {
+        return x;
+    }
+    if x < 0.0 || x > 170.0 {
+        return err_value();
+    }
+    let xi = round(x) as f64;
+    if xi != x {
+        return err_value();
+    }
+    let mut result = 1.0;
+    let mut i = 2.0;
+    while i <= xi {
+        result = result * i;
+        i = i + 1.0;
+    }
+    return result;
+}
+
+fn ml_atan2(y: f64, x: f64) -> f64 {
+    if x > 0.0 {
+        return atan(y / x);
+    }
+    if x < 0.0 {
+        if y >= 0.0 {
+            return atan(y / x) + pi();
+        }
+        return atan(y / x) - pi();
+    }
+    if y > 0.0 {
+        return pi() / 2.0;
+    }
+    if y < 0.0 {
+        return 0.0 - pi() / 2.0;
+    }
+    return 0.0;
+}
+
+fn apply1(name: string, a: f64) -> f64 {
+    if is_err(a) {
+        return a;
+    }
+    if name == "sin" { return sin(a); }
+    if name == "cos" { return cos(a); }
+    if name == "tan" { return tan(a); }
+    if name == "asin" {
+        if a < -1.0 || a > 1.0 { return err_value(); }
+        return asin(a);
+    }
+    if name == "acos" {
+        if a < -1.0 || a > 1.0 { return err_value(); }
+        return acos(a);
+    }
+    if name == "atan" { return atan(a); }
+    if name == "sqrt" {
+        if a < 0.0 { return err_value(); }
+        return sqrt(a);
+    }
+    if name == "abs" { return fabs(a); }
+    if name == "exp" { return ml_exp(a); }
+    if name == "ln" { return ml_ln(a); }
+    if name == "log" { return ml_ln(a) / ml_ln(10.0); }
+    if name == "log2" { return ml_ln(a) / ln2(); }
+    if name == "floor" { return floor(a) as f64; }
+    if name == "ceil" { return ceil(a) as f64; }
+    if name == "round" { return round(a) as f64; }
+    if name == "fact" { return ml_fact(a); }
+    if name == "deg" { return a * 180.0 / pi(); }
+    if name == "rad" { return a * pi() / 180.0; }
+    return err_value();
+}
+
+fn apply2(name: string, a: f64, b: f64) -> f64 {
+    if is_err(a) || is_err(b) {
+        return err_value();
+    }
+    if name == "pow" { return ml_pow(a, b); }
+    if name == "min" {
+        if a < b { return a; }
+        return b;
+    }
+    if name == "max" {
+        if a > b { return a; }
+        return b;
+    }
+    if name == "atan2" { return ml_atan2(a, b); }
+    if name == "hypot" { return sqrt(a * a + b * b); }
+    return err_value();
+}
+
+fn arith(op: string, a: f64, b: f64) -> f64 {
+    if is_err(a) || is_err(b) {
+        return err_value();
+    }
+    if op == "+" { return a + b; }
+    if op == "-" { return a - b; }
+    if op == "*" { return a * b; }
+    if b == 0.0 {
+        return err_value();
+    }
+    if op == "/" { return a / b; }
+    return a % b;
+}
+
+// ------------------------------------------------------------ environment
+// "name=expr;name=expr;" — the LAST definition wins; each definition is
+// evaluated in the environment prefix that precedes it.
+
+fn env_find(env: string, name: string) -> i64 {
+    let n = len(env);
+    let mut p: i64 = 0;
+    let mut found: i64 = -1;
+    while p < n {
+        let eq = find_char(env, "=", p);
+        if eq < 0 {
+            return found;
+        }
+        let semi = find_char(env, ";", eq);
+        if semi < 0 {
+            return found;
+        }
+        if str_slice(env, p, eq) == name {
+            found = p;
+        }
+        p = semi + 1;
+    }
+    return found;
+}
+
+fn env_has(env: string, name: string) -> bool {
+    return env_find(env, name) >= 0;
+}
+
+fn env_value(env: string, name: string) -> f64 {
+    let start = env_find(env, name);
+    if start < 0 {
+        return err_value();
+    }
+    let eq = find_char(env, "=", start);
+    let semi = find_char(env, ";", eq);
+    let expr = str_slice(env, eq + 1, semi);
+    let scope = str_slice(env, 0, start);
+    return calc(expr, scope);
+}
+
+fn env_set(env: string, name: string, expr: string) -> string {
+    return env + name + "=" + expr + ";";
+}
+
+// ------------------------------------------------------------ end_* family
+
+fn end_atom(src: string, pos: i64, env: string) -> i64 {
+    let p = skip_ws(src, pos);
+    let c = ch(src, p);
+    if c == "(" {
+        let q = end_expr(src, p + 1, env);
+        if q < 0 {
+            return -1;
+        }
+        let r = skip_ws(src, q);
+        if ch(src, r) != ")" {
+            return -1;
+        }
+        return r + 1;
+    }
+    if is_digit(c) || c == "." {
+        return end_number(src, p);
+    }
+    if is_alpha(c) {
+        let q = end_ident(src, p);
+        let name = str_slice(src, p, q);
+        let r = skip_ws(src, q);
+        if ch(src, r) == "(" {
+            let arity = fn_arity(name);
+            if arity == 0 {
+                return -1;
+            }
+            let a1 = end_expr(src, r + 1, env);
+            if a1 < 0 {
+                return -1;
+            }
+            let mut s = skip_ws(src, a1);
+            if arity == 2 {
+                if ch(src, s) != "," {
+                    return -1;
+                }
+                let a2 = end_expr(src, s + 1, env);
+                if a2 < 0 {
+                    return -1;
+                }
+                s = skip_ws(src, a2);
+            }
+            if ch(src, s) != ")" {
+                return -1;
+            }
+            return s + 1;
+        }
+        if is_const(name) || env_has(env, name) {
+            return q;
+        }
+        return -1;
+    }
+    return -1;
+}
+
+fn end_postfix(src: string, pos: i64, env: string) -> i64 {
+    let p = end_atom(src, pos, env);
+    if p < 0 {
+        return -1;
+    }
+    let mut q = p;
+    while ch(src, skip_ws(src, q)) == "!" {
+        q = skip_ws(src, q) + 1;
+    }
+    return q;
+}
+
+fn end_power(src: string, pos: i64, env: string) -> i64 {
+    let p = end_postfix(src, pos, env);
+    if p < 0 {
+        return -1;
+    }
+    let q = skip_ws(src, p);
+    if ch(src, q) == "^" {
+        return end_unary(src, q + 1, env);
+    }
+    return p;
+}
+
+fn end_unary(src: string, pos: i64, env: string) -> i64 {
+    let p = skip_ws(src, pos);
+    let c = ch(src, p);
+    if c == "-" || c == "+" {
+        return end_unary(src, p + 1, env);
+    }
+    return end_power(src, p, env);
+}
+
+fn end_term(src: string, pos: i64, env: string) -> i64 {
+    let mut p = end_unary(src, pos, env);
+    if p < 0 {
+        return -1;
+    }
+    let mut running = true;
+    while running {
+        let q = skip_ws(src, p);
+        let c = ch(src, q);
+        if c == "*" || c == "/" || c == "%" {
+            let r = end_unary(src, q + 1, env);
+            if r < 0 {
+                return -1;
+            }
+            p = r;
+        } else {
+            running = false;
+        }
+    }
+    return p;
+}
+
+fn end_expr(src: string, pos: i64, env: string) -> i64 {
+    let mut p = end_term(src, pos, env);
+    if p < 0 {
+        return -1;
+    }
+    let mut running = true;
+    while running {
+        let q = skip_ws(src, p);
+        let c = ch(src, q);
+        if c == "+" || c == "-" {
+            let r = end_term(src, q + 1, env);
+            if r < 0 {
+                return -1;
+            }
+            p = r;
+        } else {
+            running = false;
+        }
+    }
+    return p;
+}
+
+// ------------------------------------------------------------ val_* family
+// (only called after end_expr accepted the whole input)
+
+fn val_atom(src: string, pos: i64, env: string) -> f64 {
+    let p = skip_ws(src, pos);
+    let c = ch(src, p);
+    if c == "(" {
+        return val_expr(src, p + 1, env);
+    }
+    if is_digit(c) || c == "." {
+        return val_number(src, p);
+    }
+    if is_alpha(c) {
+        let q = end_ident(src, p);
+        let name = str_slice(src, p, q);
+        let r = skip_ws(src, q);
+        if ch(src, r) == "(" {
+            let a1 = val_expr(src, r + 1, env);
+            if fn_arity(name) == 2 {
+                let e1 = end_expr(src, r + 1, env);
+                let s = skip_ws(src, e1);
+                let a2 = val_expr(src, s + 1, env);
+                return apply2(name, a1, a2);
+            }
+            return apply1(name, a1);
+        }
+        if is_const(name) {
+            return const_val(name);
+        }
+        return env_value(env, name);
+    }
+    return err_value();
+}
+
+fn val_postfix(src: string, pos: i64, env: string) -> f64 {
+    let mut v = val_atom(src, pos, env);
+    let p = end_atom(src, pos, env);
+    let mut q = skip_ws(src, p);
+    while ch(src, q) == "!" {
+        v = ml_fact(v);
+        q = skip_ws(src, q + 1);
+    }
+    return v;
+}
+
+fn val_power(src: string, pos: i64, env: string) -> f64 {
+    let base = val_postfix(src, pos, env);
+    let p = end_postfix(src, pos, env);
+    let q = skip_ws(src, p);
+    if ch(src, q) == "^" {
+        let ex = val_unary(src, q + 1, env);
+        return ml_pow(base, ex);
+    }
+    return base;
+}
+
+fn val_unary(src: string, pos: i64, env: string) -> f64 {
+    let p = skip_ws(src, pos);
+    let c = ch(src, p);
+    if c == "-" {
+        let v = val_unary(src, p + 1, env);
+        if is_err(v) {
+            return v;
+        }
+        return 0.0 - v;
+    }
+    if c == "+" {
+        return val_unary(src, p + 1, env);
+    }
+    return val_power(src, p, env);
+}
+
+fn val_term(src: string, pos: i64, env: string) -> f64 {
+    let mut acc = val_unary(src, pos, env);
+    let mut p = end_unary(src, pos, env);
+    let mut running = true;
+    while running {
+        let q = skip_ws(src, p);
+        let c = ch(src, q);
+        if c == "*" || c == "/" || c == "%" {
+            let rhs = val_unary(src, q + 1, env);
+            p = end_unary(src, q + 1, env);
+            acc = arith(c, acc, rhs);
+        } else {
+            running = false;
+        }
+    }
+    return acc;
+}
+
+fn val_expr(src: string, pos: i64, env: string) -> f64 {
+    let mut acc = val_term(src, pos, env);
+    let mut p = end_term(src, pos, env);
+    let mut running = true;
+    while running {
+        let q = skip_ws(src, p);
+        let c = ch(src, q);
+        if c == "+" || c == "-" {
+            let rhs = val_term(src, q + 1, env);
+            p = end_term(src, q + 1, env);
+            acc = arith(c, acc, rhs);
+        } else {
+            running = false;
+        }
+    }
+    return acc;
+}
+
+// ------------------------------------------------------------ public API
+
+// round to 12 significant digits so 0.1 + 0.2 shows 0.3
+fn clean(v: f64) -> f64 {
+    if is_err(v) || v == 0.0 {
+        return v;
+    }
+    let mut m = fabs(v);
+    let mut k: i64 = 0;
+    while m >= 10.0 {
+        m = m / 10.0;
+        k = k + 1;
+    }
+    while m < 1.0 {
+        m = m * 10.0;
+        k = k - 1;
+    }
+    let shift = 11 - k;
+    if shift <= 0 || shift > 300 {
+        return v;
+    }
+    let scale = pow10_i(shift);
+    let r = round(v * scale) as f64;
+    return r / scale;
+}
+
+// "" when the expression is well formed, otherwise a short message
+fn calc_check(src: string, env: string) -> string {
+    let n = len(src);
+    if skip_ws(src, 0) >= n {
+        return "empty expression";
+    }
+    let p = end_expr(src, 0, env);
+    if p < 0 {
+        return "syntax error";
+    }
+    let q = skip_ws(src, p);
+    if q != n {
+        return "unexpected '" + ch(src, q) + "'";
+    }
+    return "";
+}
+
+fn calc(src: string, env: string) -> f64 {
+    if calc_check(src, env) != "" {
+        return err_value();
+    }
+    return clean(val_expr(src, 0, env));
+}
+
+// statements of the form   name = expr
+fn stmt_is_assign(line: string) -> bool {
+    let p = skip_ws(line, 0);
+    let q = end_ident(line, p);
+    if q < 0 {
+        return false;
+    }
+    let r = skip_ws(line, q);
+    return ch(line, r) == "=";
+}
+
+fn stmt_name(line: string) -> string {
+    let p = skip_ws(line, 0);
+    let q = end_ident(line, p);
+    return str_slice(line, p, q);
+}
+
+fn stmt_expr(line: string) -> string {
+    let eq = find_char(line, "=", 0);
+    return str_slice(line, eq + 1, len(line));
+}
+
+// ------------------------------------------------------------ demo
+
+fn main() -> i32 {
+    let mut env = "";
+    print("2 + 3 * 4 =");
+    print(calc("2 + 3 * 4", env));
+    print("(1 + 2) * 3 =");
+    print(calc("(1 + 2) * 3", env));
+    print("10 / 4 =");
+    print(calc("10 / 4", env));
+    print("2 ^ 10 =");
+    print(calc("2 ^ 10", env));
+    print("sqrt(16) + 5! =");
+    print(calc("sqrt(16) + 5!", env));
+    print("exp(0) + ln(1) =");
+    print(calc("exp(0) + ln(1)", env));
+    print("-2 ^ 2 =");
+    print(calc("-2 ^ 2", env));
+    print("round(pi * 1000) =");
+    print(calc("round(pi * 1000)", env));
+    print("0.1 + 0.2 =");
+    print(calc("0.1 + 0.2", env));
+
+    env = env_set(env, "x", "2 + 3 * 4");
+    env = env_set(env, "y", "x * 2 + 5");
+    env = env_set(env, "x", "x + 1");
+    print("x =");
+    print(calc("x", env));
+    print("y =");
+    print(calc("y", env));
+    print("y - x =");
+    print(calc("y - x", env));
+
+    print("2 + =>");
+    print(calc_check("2 +", env));
+    print("2 $ 3 =>");
+    print(calc_check("2 $ 3", env));
+    print("1 / 0 is error:");
+    print(is_err(calc("1 / 0", env)));
+    return 0;
+}

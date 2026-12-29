@@ -1,0 +1,128 @@
+module mini_parser;
+
+use "../stdlib/core.mlog";
+
+// A minimal recursive-descent expression parser written in Mathlog itself.
+// Grammar:
+//   expr   := term (('+' | '-') term)*
+//   term   := factor (('*' | '/') factor)*
+//   factor := NUMBER | '(' expr ')'
+
+struct ParseState {
+    src: string,
+    pos: i64,
+    value: i64,
+}
+
+fn skip_spaces(state: ParseState) -> ParseState {
+    let n = len(state.src);
+    let mut p = state.pos;
+    while p < n && (char_at(state.src, p) == " " || char_at(state.src, p) == "\t") {
+        p = p + 1;
+    }
+    return ParseState { src: state.src, pos: p, value: state.value };
+}
+
+fn digit_value(ch: string) -> i64 {
+    if ch == "0" { return 0; }
+    if ch == "1" { return 1; }
+    if ch == "2" { return 2; }
+    if ch == "3" { return 3; }
+    if ch == "4" { return 4; }
+    if ch == "5" { return 5; }
+    if ch == "6" { return 6; }
+    if ch == "7" { return 7; }
+    if ch == "8" { return 8; }
+    return 9;
+}
+
+fn parse_number(state: ParseState) -> ParseState {
+    let s = skip_spaces(state);
+    let n = len(s.src);
+    let mut p = s.pos;
+    let mut acc: i64 = 0;
+    while p < n && str_contains("0123456789", char_at(s.src, p)) {
+        acc = acc * 10 + digit_value(char_at(s.src, p));
+        p = p + 1;
+    }
+    return ParseState { src: s.src, pos: p, value: acc };
+}
+
+fn parse_factor(state: ParseState) -> ParseState {
+    let s = skip_spaces(state);
+    let n = len(s.src);
+    if s.pos < n && char_at(s.src, s.pos) == "(" {
+        let inner = parse_expr(ParseState { src: s.src, pos: s.pos + 1, value: 0 });
+        let after = skip_spaces(inner);
+        let mut next_pos = after.pos;
+        if after.pos < n && char_at(after.src, after.pos) == ")" {
+            next_pos = after.pos + 1;
+        }
+        return ParseState { src: after.src, pos: next_pos, value: after.value };
+    }
+    return parse_number(s);
+}
+
+fn parse_term(state: ParseState) -> ParseState {
+    let mut cur = parse_factor(state);
+    let n = len(cur.src);
+    let mut done = false;
+    while !done {
+        cur = skip_spaces(cur);
+        if cur.pos < n {
+            let op = char_at(cur.src, cur.pos);
+            if op == "*" || op == "/" {
+                let left = cur.value;
+                let rhs = parse_factor(ParseState { src: cur.src, pos: cur.pos + 1, value: 0 });
+                let mut result = left / rhs.value;
+                if op == "*" {
+                    result = left * rhs.value;
+                }
+                cur = ParseState { src: rhs.src, pos: rhs.pos, value: result };
+            } else {
+                done = true;
+            }
+        } else {
+            done = true;
+        }
+    }
+    return cur;
+}
+
+fn parse_expr(state: ParseState) -> ParseState {
+    let mut cur = parse_term(state);
+    let n = len(cur.src);
+    let mut done = false;
+    while !done {
+        cur = skip_spaces(cur);
+        if cur.pos < n {
+            let op = char_at(cur.src, cur.pos);
+            if op == "+" || op == "-" {
+                let left = cur.value;
+                let rhs = parse_term(ParseState { src: cur.src, pos: cur.pos + 1, value: 0 });
+                let mut result = left - rhs.value;
+                if op == "+" {
+                    result = left + rhs.value;
+                }
+                cur = ParseState { src: rhs.src, pos: rhs.pos, value: result };
+            } else {
+                done = true;
+            }
+        } else {
+            done = true;
+        }
+    }
+    return cur;
+}
+
+fn eval_arith(source: string) -> i64 {
+    let res = parse_expr(ParseState { src: source, pos: 0, value: 0 });
+    return res.value;
+}
+
+fn main() -> i32 {
+    print(eval_arith("2 + 3 * 4"));
+    print(eval_arith("(2 + 3) * 4"));
+    print(eval_arith("100 - 20 / 4"));
+    return 0;
+}

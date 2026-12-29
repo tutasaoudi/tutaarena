@@ -1,0 +1,16 @@
+module main;
+
+fn factorial(n: i64) -> i64 {
+    let mut result: i64 = 1;
+    let mut i: i64 = 2;
+    while i <= n {
+        result = result * i;
+        i = i + 1;
+    }
+    return result;
+}
+
+fn main() -> i32 {
+    print(factorial(10));
+    return 0;
+}

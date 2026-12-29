@@ -1,0 +1,15 @@
+module main;
+
+use "../stdlib/core.mlog";
+
+fn main() -> i32 {
+    print(abs_i64(-42));
+    print(min_i64(10, 4));
+    print(max_i64(10, 4));
+    print(clamp_i64(15, 0, 10));
+    print(is_even(8));
+    print(pow_i64(2, 10));
+    print(starts_with("Mathlog", "Math"));
+    print(ends_with("Mathlog", "log"));
+    return 0;
+}
