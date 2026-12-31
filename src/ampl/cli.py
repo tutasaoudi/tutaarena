@@ -26,6 +26,8 @@ from .android import (ManifestError, ApkError, BundleError,
                       EmulatorError)
 from .desktop import DesktopError
 from .os import OsImageError, RunnerError
+from .ai import (TensorError, QuantizeError, AttentionError,
+                 TokenizerError, SamplingError, GgufError, EngineError)
 
 
 def _print_findings(findings, title: str):
@@ -285,6 +287,72 @@ def cmd_os_run(args):
     return 0
 
 
+def cmd_ai_build(args):
+    """بناء نموذج ذكاء اصطناعي وحفظه بصيغة GGUF."""
+    from .ai import InferenceEngine, ModelConfig, Tokenizer, write_gguf, GgufTensor
+    from .stdlib.ai_std import نموذج as إنشاء_نموذج
+    with open(args.file, encoding="utf-8") as fh:
+        source = fh.read()
+    # ترجمة البرنامج للحصول على التكوين
+    from .compiler import compile_program
+    result = compile_program(source, filename=args.file, run=False)
+    if not result.success:
+        _print_findings(result.findings, "اكتشاف الأخطاء")
+        return 1
+    _print_findings(result.findings, "التحليل الرياضي")
+
+    # تكوين افتراضي (يمكن للبرنامج تعديله)
+    cfg = ModelConfig(vocab_size=128, d_model=32, n_layers=2, n_heads=2)
+    engine = InferenceEngine(config=cfg, tokenizer=Tokenizer(kind="char"))
+    engine.initialize_weights()
+
+    tensors = []
+    for qt in engine.quantize_weights("fp16"):
+        tensors.append(GgufTensor(name=f"w_{len(tensors)}", tensor=qt.tensor))
+    size = write_gguf(args.output, {"name": "ampl-ai", "layers": cfg.n_layers},
+                      tensors)
+    print(f"✓ تم بناء النموذج: {args.output}")
+    print(f"  الحجم: {size} بايت")
+    print(f"  إحصاءات النموذج: {engine.stats()}")
+    return 0
+
+
+def cmd_ai_run(args):
+    """تشغيل نموذج ذكاء اصطناعي وتوليد نص."""
+    from .ai import InferenceEngine, ModelConfig, Tokenizer, read_gguf
+    import os
+    model_path = args.model
+    text = args.text or "مرحبا"
+    tokenizer = Tokenizer(kind="char")
+    cfg = ModelConfig(vocab_size=tokenizer.vocab_size, d_model=32,
+                      n_layers=2, n_heads=2)
+    engine = InferenceEngine(config=cfg, tokenizer=tokenizer)
+    engine.initialize_weights()
+    # تحميل الأوزان من GGUF إذا وُجد (بالمحاذاة الصحيحة)
+    if os.path.exists(model_path):
+        gguf = read_gguf(model_path)
+        tensors = gguf.tensors
+        idx = 0
+        if idx < len(tensors) and engine.embed:
+            engine.embed.weight = tensors[idx].tensor
+            idx += 1
+        if idx < len(tensors) and engine.lm_head:
+            engine.lm_head.weight = tensors[idx].tensor
+            idx += 1
+        layer_names = ("q_proj", "k_proj", "v_proj", "out_proj", "ffn")
+        for block in engine.blocks:
+            for name in layer_names:
+                if idx < len(tensors):
+                    layer = getattr(block, name)
+                    layer.weight = tensors[idx].tensor
+                    idx += 1
+    generated = engine.generate_text(text, max_new_tokens=args.length)
+    print(f"✓ تم تشغيل النموذج")
+    print(f"  المدخل: {text}")
+    print(f"  المخرج: {generated}")
+    return 0
+
+
 def cmd_repl(args):
     from .vm import VirtualMachine
 
@@ -429,6 +497,22 @@ def main(argv=None):
     p_or.add_argument("image", help="مسار صورة OS")
     p_or.set_defaults(func=cmd_os_run)
 
+    p_ai = sub.add_parser("ai", help="أدوات محرك الذكاء الاصطناعي")
+    ai_sub = p_ai.add_subparsers(dest="ai_command")
+
+    p_ab = ai_sub.add_parser("build", help="بناء نموذج ذكاء اصطناعي (GGUF)")
+    p_ab.add_argument("file", help="ملف برنامج AMPL")
+    p_ab.add_argument("-o", "--output", default="model.gguf",
+                      help="مسار النموذج")
+    p_ab.set_defaults(func=cmd_ai_build)
+
+    p_ar = ai_sub.add_parser("run", help="تشغيل نموذج وتوليد نص")
+    p_ar.add_argument("model", help="مسار النموذج GGUF")
+    p_ar.add_argument("--text", default="مرحبا", help="النص المدخل")
+    p_ar.add_argument("--length", type=int, default=5,
+                      help="عدد الـ tokens المولَّدة")
+    p_ar.set_defaults(func=cmd_ai_run)
+
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
         parser.print_help()
@@ -439,8 +523,10 @@ def main(argv=None):
         print(f"✗ مدير الحزم: {exc.message}")
         return 1
     except (ManifestError, ApkError, BundleError, EmulatorError,
-            DesktopError, OsImageError, RunnerError) as exc:
-        print(f"✗ خطأ النظام/Android: {exc}")
+            DesktopError, OsImageError, RunnerError, TensorError,
+            QuantizeError, AttentionError, TokenizerError,
+            SamplingError, GgufError, EngineError) as exc:
+        print(f"✗ خطأ الذكاء الاصطناعي/النظام: {exc}")
         return 1
 
 

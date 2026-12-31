@@ -14,7 +14,10 @@ def length(arr) -> int:
 
 def get(arr, index: int):
     """الوصول إلى عنصر بمؤشر (مع فحص حدود)."""
-    idx = int(index)
+    if hasattr(index, "value") and isinstance(index.value, int):
+        idx = index.value
+    else:
+        idx = int(index)
     if not isinstance(arr, list):
         raise AmplMathError("الوصول يتطلب متجهاً أو مصفوفة")
     if idx < 0 or idx >= len(arr):

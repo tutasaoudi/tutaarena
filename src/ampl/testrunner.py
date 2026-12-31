@@ -46,6 +46,42 @@ class TestResult:
         }
 
 
+def _run_with_externals(source: str, filename: str):
+    """تنفيذ البرنامج مع فرض متغيرات runtime الخارجية.
+
+    توفر هذه المتغيرات (جهاز، تطبيق، الذاكرة، النواة...) كائنات
+    افتراضية لتمكين اختبار البرامج التي تستخدم مكتبات الـ runtime.
+    """
+    from .compiler import compile_program
+    from .vm import VirtualMachine
+    from .os.kernel import Kernel
+    from .desktop import DesktopApp
+
+    def _default_externals() -> dict:
+        kernel = Kernel()
+        kernel.boot()
+        return {
+            "جهاز": None,
+            "التطبيق": DesktopApp(name="اختبار"),
+            "الذاكرة": kernel.mmu,
+            "النواة": kernel,
+            "المهمة": None,
+            "المقاطعة": kernel.interrupts,
+        }
+
+    result = compile_program(source, filename=filename, run=False)
+    if not result.success:
+        return result
+    vm = VirtualMachine()
+    vm.verbose = False
+    vm.load(result.bytecode, result.functions)
+    for name, value in _default_externals().items():
+        if value is not None:
+            vm.vars[name] = value
+    result.output = vm.run()
+    return result
+
+
 def run_test_file(path: str) -> TestResult:
     """تشغيل ملف اختبار واحد."""
     with open(path, "r", encoding="utf-8") as f:
@@ -58,8 +94,8 @@ def run_test_file(path: str) -> TestResult:
             expected_text = stripped[len("# توقع:"):].strip()
             expected = [expected_text] if expected_text else []
             break
-    # تنفيذ البرنامج
-    result = compile_program(source, filename=path, run=True)
+    # تنفيذ البرنامج مع فرض متغيرات runtime الخارجية
+    result = _run_with_externals(source, path)
     if not result.success:
         errors = "; ".join(f.message for f in result.findings
                            if f.severity == "خطأ مثبت")

@@ -30,7 +30,8 @@
 | J | مدير الحزم وأدوات التطوير (ampl.toml، تثبيت، نشر، بناء، منسّق، فحص، محلل برمجي، مولد وثائق، LSP) | ✅ مكتملة |
 | K | Android وسطح المكتب (APK/AAB، محاكي Android، إطار تطبيقات سطح المكتب، مكتبة واجهات APIs) | ✅ مكتملة |
 | L | أنظمة التشغيل (ذاكرة/MMU، مقاطعات، نواة، برامج ثابتة، صور OS، محاكي bare metal) | ✅ مكتملة |
-| M–O | محرك الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
+| M | محرك الذكاء الاصطناعي (Tensor، كميات FP16/BF16/INT8/INT4، KV cache، tokenization، sampling، GGUF، محرك تخمين) | ✅ مكتملة |
+| N–O | Self-Hosting، الاستقلال والاستقرار | قيد التنفيذ |
 
 ## بنية المشروع
 
@@ -63,6 +64,7 @@ src/ampl/                # المترجم الوبائي (bootstrap)
   desktop.py             # إطار تطبيقات سطح المكتب
   android/               # طبقة Android: manifest، apk، bundle، emulator
   os/                     # طبقة أنظمة التشغيل: memory، interrupts، devices، kernel، build، runner
+  ai/                     # محرك الذكاء الاصطناعي: tensor، quantize، attention، tokenizer، sampling، gguf، engine
   compiler.py            # الخط الأساسي للمترجم
   mathcore/              # المحرك الرياضي
     exact.py             # BigInt، Rational، DecimalExact، Complex
@@ -70,8 +72,8 @@ src/ampl/                # المترجم الوبائي (bootstrap)
     symbolic.py          # الحساب الرمزي والفترات
     calculus.py          # التفاضل والتكامل
   cli.py                 # واجهة المستخدم البرمجية
-examples/                # 23 برنامجاً حقيقياً قابلاً للتنفيذ + 9 اختبارات
-tests/                   # 274 اختباراً شاملاً
+examples/                # 24 برنامجاً حقيقياً قابلاً للتنفيذ + 10 اختبارات
+tests/                   # 320 اختباراً شاملاً
 ```
 
 ## التثبيت والاستخدام
@@ -116,6 +118,10 @@ ampl desktop run examples/22_desktop.mpl   # تشغيل تطبيق سطح مكت
 # أنظمة التشغيل (المرحلة L)
 ampl os build examples/23_os.mpl -o kernel.osimg   # بناء صورة OS
 ampl os run kernel.osimg                            # تشغيل على المحاكي
+
+# الذكاء الاصطناعي (المرحلة M)
+ampl ai build examples/24_ai.mpl -o model.gguf      # بناء نموذج
+ampl ai run model.gguf --text "مرحبا" --length 5   # توليد نص
 ```
 
 أو مباشرةً:

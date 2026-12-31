@@ -860,6 +860,40 @@ tutaarena/
 - الحالة: **مكتملة**.
 
 ### المرحلة M: محرك الذكاء الاصطناعي
+- الهدف: محرك ذكاء اصطناعي مستقل بالغة AMPL — بدون Python وقت التشغيل.
+- الملفات: `src/ampl/ai/` (tensor، quantize، attention، tokenizer،
+  sampling، gguf، engine)، `src/ampl/stdlib/ai_std.py`.
+- المعمارية:
+  - **محرك Tensor** (`tensor.py`): مصفوفات N-الأبعاد مع عمليات حقيقية —
+    ضرب مصفوفي، جمع، ضرب عدد، ReLU، Softmax، تطبيع الطبقة، إعادة الشكل،
+    التبديل.
+  - **الكميات** (`quantize.py`): `QuantizedTensor` بأنواع دقة —
+    FP16، BF16، INT8، INT4 — مع تحويل من/إلى float، عوامل قياس،
+    وسيطات التقريب.
+  - **attention و KV cache** (`attention.py`): آلية تركيز مسبب (causal)
+    مع مخزن K/V cache لإعادة استخدام مخرجات الـ tokens السابقة.
+  - **tokenization** (`tokenizer.py`): تقطيع بالنص (char) أو البايتات،
+    مع تحويل نص → tokens ↔ tokens → نص.
+  - **sampling** (`sampling.py`): توليد الـ tokens بدعم temperature،
+    top-k، وtop-p (nucleus).
+  - **صيغة GGUF** (`gguf.py`): قارئ/كاتب ملفات النماذج (header، metadata،
+    tensors، بيانات) بصيغة حقيقية قابلة للتحقق.
+  - **محرك التخمين** (`engine.py`): `InferenceEngine` — نموذج متكامل
+    (embedding، كتل تحويل، lm_head) مع توليد نص من prompt، وكمّية الأوزان.
+  - **مكتبات الذكاء الاصطناعي** (`ai_std.py`): دوال داخلية للغة —
+    تينسر، ضرب_مصفوفي، جمع_مصفوفات، ريلو، سوفتماكس، شكل_مصفوفة،
+    كمية، نموذج_ذكاء، توليد_نص.
+- الأوامر: `ampl ai build <file>` (بناء نموذج GGUF)، `ampl ai run <model>`
+  (توليد نص).
+- الاختبارات: 46 اختباراً جديداً (Tensor، كميات، attention، tokenizer،
+  sampling، GGUF، محرك، مكتبات).
+- ملاحظة صريحة: التنفيذ الحالي bootstrap في Python (بيئة التطوير)؛
+  التصميم مخصص لمحرك مستقل لا يحتاج Python وقت التشغيل، ويُتحقق
+  من خلال المحاكاة والاختبارات.
+- معايير النجاح: محرك tensor، كميات FP16/BF16/INT8/INT4، KV cache،
+  tokenization، sampling، GGUF، محرك تخمين مستقل — كلها جزء من اللغة.
+- الحالة: **مكتملة**.
+
 ### المرحلة N: Self-Hosting
 ### المرحلة O: الاستقلال والاستقرار والإصدار الأول
 
