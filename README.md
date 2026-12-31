@@ -28,7 +28,8 @@
 | H | إدارة الذاكرة وRuntime (Arena، تعداد مرجعي، GC اختياري، إحصاءات) | ✅ مكتملة |
 | I | المكتبة القياسية (رياضيات، نصوص، مصفوفات، خوارزميات، ملفات، وقت، تشفير، أداة اختبارات) | ✅ مكتملة |
 | J | مدير الحزم وأدوات التطوير (ampl.toml، تثبيت، نشر، بناء، منسّق، فحص، محلل برمجي، مولد وثائق، LSP) | ✅ مكتملة |
-| K–O | Android، أنظمة التشغيل، الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
+| K | Android وسطح المكتب (APK/AAB، محاكي Android، إطار تطبيقات سطح المكتب، مكتبة واجهات APIs) | ✅ مكتملة |
+| L–O | أنظمة التشغيل، الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
 
 ## بنية المشروع
 
@@ -58,6 +59,8 @@ src/ampl/                # المترجم الوبائي (bootstrap)
   packaging.py           # نماذج الحزم: Package، Project، semver، Registry
   packagemanager.py      # مدير الحزم: init، install، publish، build، test
   devtools.py            # أدوات التطوير: منسّق، فحص، محلل برمجي، مولد وثائق، LSP
+  desktop.py             # إطار تطبيقات سطح المكتب
+  android/               # طبقة Android: manifest، apk، bundle، emulator
   compiler.py            # الخط الأساسي للمترجم
   mathcore/              # المحرك الرياضي
     exact.py             # BigInt، Rational، DecimalExact، Complex
@@ -65,8 +68,8 @@ src/ampl/                # المترجم الوبائي (bootstrap)
     symbolic.py          # الحساب الرمزي والفترات
     calculus.py          # التفاضل والتكامل
   cli.py                 # واجهة المستخدم البرمجية
-examples/                # 20 برنامجاً حقيقياً قابلاً للتنفيذ + 7 اختبارات
-tests/                   # 209 اختباراً شاملاً
+examples/                # 22 برنامجاً حقيقياً قابلاً للتنفيذ + 8 اختبارات
+tests/                   # 238 اختباراً شاملاً
 ```
 
 ## التثبيت والاستخدام
@@ -102,6 +105,11 @@ ampl init myproject ./myproject         # إنشاء مشروع جديد
 ampl install ./myproject                # تثبيت الاعتماديات
 ampl build ./myproject                  # البناء إلى bytecode
 ampl publish ./myproject                # نشر الحزمة إلى السجل
+
+# تطبيقات Android وسطح المكتب (المرحلة K)
+ampl android build ./myproject -o app.apk  # بناء APK
+ampl android run app.apk                   # تشغيل على المحاكي
+ampl desktop run examples/22_desktop.mpl   # تشغيل تطبيق سطح مكتب
 ```
 
 أو مباشرةً:

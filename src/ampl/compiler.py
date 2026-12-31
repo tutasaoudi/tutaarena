@@ -400,7 +400,9 @@ class Lowerer:
         for a in expr.args:
             self._lower_expr(a)
         result = self._new_var("any")
-        self._emit(IRInstr(kind="call", args=[expr.name, result.name], result=result, line=expr.line))
+        self._emit(IRInstr(kind="call", args=[expr.name, result.name],
+                           result=result, line=expr.line,
+                           nargs=len(expr.args)))
         return result
 
 

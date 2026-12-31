@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 
 from . import __version__
@@ -20,6 +22,9 @@ from .testrunner import run_tests, summary
 from .vm import VirtualMachine
 from .parser import parse
 from .packaging import PackageError
+from .android import (ManifestError, ApkError, BundleError,
+                      EmulatorError)
+from .desktop import DesktopError
 
 
 def _print_findings(findings, title: str):
@@ -175,6 +180,81 @@ def cmd_build(args):
     return 0
 
 
+def cmd_android_build(args):
+    """بناء APK لتطبيق AMPL من مشروع (دليل يحتوي ampl.toml و main.mpl)."""
+    from .android import Manifest, Activity, build_apk
+    from .packagemanager import PackageManager
+    pm = PackageManager()
+    project_dir = args.path
+    app_bc = os.path.join(project_dir, "build", "project.bc")
+    if not os.path.exists(app_bc):
+        paths = pm.build(project_dir)
+        app_bc = paths[0] if paths else app_bc
+    bytecode = json.load(open(app_bc, encoding="utf-8"))
+    bc_bytes = json.dumps(bytecode, ensure_ascii=False).encode("utf-8")
+
+    manifest_data = {}
+    mt = os.path.join(project_dir, "android_manifest.json")
+    if os.path.exists(mt):
+        manifest_data = json.load(open(mt, encoding="utf-8"))
+    else:
+        # افتراضي: مشروع بسيط
+        manifest_data = {
+            "package": "تطبيق.amplapp",
+            "app_name": "تطبيق AMPL",
+        }
+    manifest = Manifest.from_dict(manifest_data)
+    result = build_apk(manifest, bc_bytes,
+                       output_path=args.output,
+                       abi=args.abi)
+    print(f"✓ تم بناء APK: {result.path}")
+    print(f"  الحجم: {result.size_bytes} بايت")
+    print(f"  المحتويات: {'، '.join(result.entries)}")
+    print(f"  التدقيق SHA-256: {result.checksum[:16]}…")
+    return 0
+
+
+def cmd_android_run(args):
+    """تثبيت وتشغيل APK على المحاكي المحلي."""
+    from .android import AndroidEmulator
+    emulator = AndroidEmulator()
+    result = emulator.run(args.apk)
+    print(f"✓ تم تثبيت وتشغيل التطبيق: {args.apk}")
+    print(f"  النواتج: {result['output']}")
+    print(f"  عناصر واجهة النشاط: {result['views']}")
+    print(f"  سجل الجهاز: {result['logs']}")
+    return 0
+
+
+def cmd_desktop_run(args):
+    """بناء وتشغيل تطبيق سطح مكتب AMPL."""
+    from .compiler import compile_file
+    from .desktop import DesktopApp
+    result = compile_file(args.file, run=False)
+    if not result.success:
+        _print_findings(result.findings, "اكتشاف الأخطاء")
+        return 1
+    _print_findings(result.findings, "التحليل الرياضي")
+    app = DesktopApp(name=os.path.basename(args.file))
+    # تمرير التطبيق إلى VM كمتغير للدوال الداخلية
+    from .vm import VirtualMachine
+    vm = VirtualMachine()
+    vm.verbose = False
+    vm.vars["التطبيق"] = app
+    vm.load(result.bytecode, result.functions)
+    output = vm.run()
+    for line in output:
+        print(line)
+    # التطبيق الفعلي: المتغير المعرّف في البرنامج إن وُجد، وإلا الافتراضي
+    final_app = vm.vars.get("التطبيق", app)
+    print(f"✓ التطبيق: {final_app.name}")
+    print(f"  النوافذ: {len(final_app.windows)}")
+    print(f"  الأحداث المسجلة: {final_app.event_count()}")
+    for name, win in final_app.windows.items():
+        print(f"  نافذة {name}: {len(win.widgets)} عنصر")
+    return 0
+
+
 def cmd_repl(args):
     from .vm import VirtualMachine
 
@@ -285,6 +365,26 @@ def main(argv=None):
     p_build.add_argument("path", help="دليل المشروع")
     p_build.set_defaults(func=cmd_build)
 
+    p_android = sub.add_parser("android", help="أدوات تطبيقات Android")
+    android_sub = p_android.add_subparsers(dest="android_command")
+
+    p_ab = android_sub.add_parser("build", help="بناء APK لتطبيق AMPL")
+    p_ab.add_argument("path", help="دليل مشروع التطبيق")
+    p_ab.add_argument("-o", "--output", default="app.apk", help="مسار APK")
+    p_ab.add_argument("--abi", default="universal", help="ABI مستهدف")
+    p_ab.set_defaults(func=cmd_android_build)
+
+    p_ar = android_sub.add_parser("run", help="تثبيت وتشغيل APK على المحاكي")
+    p_ar.add_argument("apk", help="مسار ملف APK")
+    p_ar.set_defaults(func=cmd_android_run)
+
+    p_desktop = sub.add_parser("desktop", help="أدوات تطبيقات سطح المكتب")
+    desktop_sub = p_desktop.add_subparsers(dest="desktop_command")
+
+    p_dr = desktop_sub.add_parser("run", help="بناء وتشغيل تطبيق سطح مكتب")
+    p_dr.add_argument("file", help="ملف التطبيق .mpl")
+    p_dr.set_defaults(func=cmd_desktop_run)
+
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
         parser.print_help()
@@ -293,6 +393,10 @@ def main(argv=None):
         return args.func(args)
     except PackageError as exc:
         print(f"✗ مدير الحزم: {exc.message}")
+        return 1
+    except (ManifestError, ApkError, BundleError, EmulatorError,
+            DesktopError) as exc:
+        print(f"✗ خطأ Android/سطح المكتب: {exc}")
         return 1
 
 

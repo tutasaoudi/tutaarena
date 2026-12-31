@@ -114,12 +114,19 @@ def expr_to_str(expr: Expr) -> str:
 # ---------------------------------------------------------------------------
 
 class MathematicalAnalyzer:
+    # متغيرات خارجية يفرضها الـ runtime (مثل `جهاز` للمحاكي،
+    # `التطبيق` لتطبيقات سطح المكتب) — تُستخدم دون تعريف في البرنامج.
+    EXTERNAL_VARS = {"جهاز", "التطبيق"}
+
     def __init__(self, filename: str = "<ملف>"):
         self.filename = filename
         self.symbols: dict[str, SymbolInfo] = {}
         self.findings: list[Finding] = []
         self.functions: dict[str, FunctionDecl] = {}
         self.classes: dict[str, ClassDecl] = {}
+        for name in self.EXTERNAL_VARS:
+            self.symbols[name] = SymbolInfo(name=name,
+                                            typ=AnyType(), value=None)
 
     # -- helpers ---------------------------------------------------------------
     def add_finding(self, severity, kind, message, line, col, cause="",

@@ -53,6 +53,7 @@ class IRInstr:
     args_right: list = field(default_factory=list)
     result: IRValue | None = None
     line: int = 0
+    nargs: int = 0  # عدد الحجج (للاستدعاءات)
 
     def __str__(self) -> str:
         parts = [str(a) for a in self.args] + [str(a) for a in self.args_right]

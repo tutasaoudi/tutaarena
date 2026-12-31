@@ -30,7 +30,8 @@ class CodeGenerator:
             elif ins.kind == "jump_if_false":
                 bytecode.append(("JUMP_IF_FALSE", ins.args[0]))
             elif ins.kind == "call":
-                bytecode.append(("CALL", ins.args[0]))
+                bytecode.append(("CALL", ins.args[0],
+                                 ins.nargs if ins.nargs else 0))
             elif ins.kind == "make_vector":
                 bytecode.append(("MAKE_VECTOR", len(ins.args_right)))
             elif ins.kind == "make_matrix":

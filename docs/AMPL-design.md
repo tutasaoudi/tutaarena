@@ -788,6 +788,37 @@ tutaarena/
 - الحالة: **مكتملة**.
 
 ### المرحلة K: Android وسطح المكتب
+- الهدف: بناء تطبيقات Android وسطح المكتب بالغة AMPL.
+- الملفات: `src/ampl/android/` (manifest، apk، bundle، emulator)،
+  `src/ampl/desktop.py`، `src/ampl/stdlib/{android_std,desktop_std}.py`.
+- المعمارية:
+  - **بنية Android**:
+    - `manifest.py`: ملف تعريف التطبيق (AndroidManifest.xml) ببنية XML
+      حقيقية — الأنشطة، الأذونات، اختيار ABI.
+    - `apk.py`: باني APK حقيقي بصيغة zip — يحتوي AndroidManifest.xml،
+      resources.arsc، bytecode تطبيق AMPL في assets/، وMETA-INF،
+      مع تدقيق SHA-256.
+    - `bundle.py`: باني AAB (Android App Bundle) — base module مع
+      metadata.
+    - `emulator.py`: محاكي Android — يقرأ APK ويُنفّذ bytecode التطبيق
+      محلياً، مع إدارة الأنشطة والعناصر والأذونات.
+  - **مكتبات واجهات Android APIs** (`android_std.py`): دوال داخلية
+    (نشاط، إضافة_عرض، عناصر، طلب_إذن، إيقاف_نشاط، حالة_نشاط)
+    جزء من اللغة — ليست خدمة خارجية.
+  - **إطار تطبيقات سطح المكتب** (`desktop.py` + `desktop_std.py`):
+    تطبيقات، نوافذ، عناصر واجهة (أزرار، مربعات نص، صناديق اختيار)،
+    ونظام أحداث مع معالجات — قابل للتنفيذ والاختبار رأسياً.
+- الأوامر: `ampl android build <dir>` (بناء APK)، `ampl android run <apk>`
+  (المحاكي)، `ampl desktop run <file>`.
+- الاختبارات: 29 اختباراً جديداً (بنية Android، محاكٍ، إطار سطح المكتب،
+  مكتبات APIs).
+- ملاحظة  honest: التنفيذ الفعلي على جهاز Android يتطلب runtime AMPL
+  على Android (مرحلة لاحقة)؛ الأدوات تنتج حزم APK/AAB بصيغة صحيحة
+  وتُختبر عبر المحاكي.
+- معايير النجاح: بناء APK/AAB بصيغة صحيحة، تنفيذ تطبيقات AMPL
+  (Android وسطح المكتب) ومحاكاتها، مكتبة واجهات APIs جزء من اللغة.
+- الحالة: **مكتملة**.
+
 ### المرحلة L: أنظمة التشغيل
 ### المرحلة M: محرك الذكاء الاصطناعي
 ### المرحلة N: Self-Hosting

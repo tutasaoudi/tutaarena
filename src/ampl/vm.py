@@ -43,10 +43,12 @@ class VirtualMachine:
             if steps > max_steps:
                 raise VMError("تجاوز الحد الأقصى لعدد الخطوات (حلقة لا نهائية محتملة)")
             steps += 1
-            op = self.instrs[self.pc][0]
-            arg = self.instrs[self.pc][1] if len(self.instrs[self.pc]) > 1 else None
+            instr = self.instrs[self.pc]
+            op = instr[0]
+            arg = instr[1] if len(instr) > 1 else None
+            nargs = instr[2] if len(instr) > 2 else 0
             self.pc += 1
-            self._dispatch(op, arg)
+            self._dispatch(op, arg, nargs)
         return self.output
 
     # -- إدارة الذاكرة ------------------------------------------------------------
@@ -89,7 +91,7 @@ class VirtualMachine:
                 self.functions[name] = (params, body)
         return self.run(max_steps=max_steps)
 
-    def _dispatch(self, op: str, arg):
+    def _dispatch(self, op: str, arg, nargs: int = 0):
         if op == "LOAD_CONST":
             if isinstance(arg, str) or isinstance(arg, bool):
                 self.stack.append(arg)
@@ -125,7 +127,7 @@ class VirtualMachine:
             if not self._to_bool(cond):
                 self.pc = arg
         elif op == "CALL":
-            self._call(arg)
+            self._call(arg, nargs)
         elif op == "MAKE_VECTOR":
             # يأخذ n من القيم من المكدّس ويبنى منها متجه (قائمة)
             n = arg
@@ -225,15 +227,19 @@ class VirtualMachine:
             return "[" + ", ".join(self._format(v) for v in value) + "]"
         return str(value)
 
-    def _call(self, name: str):
+    def _call(self, name: str, nargs: int = 0):
         # دالة داخلية من المكتبة القياسية
         from .stdlib.builtins import get_builtin
         builtin = get_builtin(name)
         if builtin is not None:
             func, arity, _doc = builtin
-            nargs = arity if arity >= 0 else len(self.stack)
+            if arity >= 0:
+                count = arity
+            else:
+                # arity -1: عدد الحجج من تعليمات CALL
+                count = nargs or len(self.stack)
             args = []
-            for _ in range(nargs):
+            for _ in range(count):
                 args.append(self.stack.pop())
             args.reverse()
             try:
