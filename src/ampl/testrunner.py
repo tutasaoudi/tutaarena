@@ -36,6 +36,15 @@ class TestResult:
             lines.append(f"  الناتج: {self.output}")
         return "\n".join(lines)
 
+    def to_dict(self) -> dict:
+        return {
+            "path": self.path,
+            "passed": self.passed,
+            "output": self.output,
+            "expected": self.expected,
+            "error": self.error,
+        }
+
 
 def run_test_file(path: str) -> TestResult:
     """تشغيل ملف اختبار واحد."""

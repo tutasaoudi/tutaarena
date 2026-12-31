@@ -27,7 +27,8 @@
 | G | المترجم وتوليد الكود + Runtime | ✅ مكتملة |
 | H | إدارة الذاكرة وRuntime (Arena، تعداد مرجعي، GC اختياري، إحصاءات) | ✅ مكتملة |
 | I | المكتبة القياسية (رياضيات، نصوص، مصفوفات، خوارزميات، ملفات، وقت، تشفير، أداة اختبارات) | ✅ مكتملة |
-| J–O | مدير الحزم، Android، أنظمة التشغيل، الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
+| J | مدير الحزم وأدوات التطوير (ampl.toml، تثبيت، نشر، بناء، منسّق، فحص، محلل برمجي، مولد وثائق، LSP) | ✅ مكتملة |
+| K–O | Android، أنظمة التشغيل، الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
 
 ## بنية المشروع
 
@@ -54,6 +55,9 @@ src/ampl/                # المترجم الوبائي (bootstrap)
     fs_std.py            # الملفات
     time_std.py          # الوقت والتاريخ
     crypto_std.py        # التشفير
+  packaging.py           # نماذج الحزم: Package، Project، semver، Registry
+  packagemanager.py      # مدير الحزم: init، install، publish، build، test
+  devtools.py            # أدوات التطوير: منسّق، فحص، محلل برمجي، مولد وثائق، LSP
   compiler.py            # الخط الأساسي للمترجم
   mathcore/              # المحرك الرياضي
     exact.py             # BigInt، Rational، DecimalExact، Complex
@@ -61,8 +65,8 @@ src/ampl/                # المترجم الوبائي (bootstrap)
     symbolic.py          # الحساب الرمزي والفترات
     calculus.py          # التفاضل والتكامل
   cli.py                 # واجهة المستخدم البرمجية
-examples/                # 19 برنامجاً حقيقياً قابلاً للتنفيذ + 6 اختبارات
-tests/                   # 166 اختباراً شاملاً
+examples/                # 20 برنامجاً حقيقياً قابلاً للتنفيذ + 7 اختبارات
+tests/                   # 209 اختباراً شاملاً
 ```
 
 ## التثبيت والاستخدام
@@ -83,6 +87,21 @@ ampl lint examples/14_error_detection.mpl
 
 # بيئة تفاعلية
 ampl repl
+
+# إدارة الذاكرة
+ampl mem examples/18_memory.mpl --gc
+
+# أدوات التطوير (المرحلة J)
+ampl format examples/06_functions.mpl   # تنسيق الكود
+ampl profile examples/19_stdlib.mpl     # المحلل البرمجي
+ampl doc examples/06_functions.mpl      # توليد وثائق Markdown
+ampl test examples/tests                # تشغيل اختبارات AMPL
+
+# مدير الحزم (المرحلة J)
+ampl init myproject ./myproject         # إنشاء مشروع جديد
+ampl install ./myproject                # تثبيت الاعتماديات
+ampl build ./myproject                  # البناء إلى bytecode
+ampl publish ./myproject                # نشر الحزمة إلى السجل
 ```
 
 أو مباشرةً:

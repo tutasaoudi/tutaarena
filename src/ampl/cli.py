@@ -19,6 +19,7 @@ from .compiler import compile_file, compile_program
 from .testrunner import run_tests, summary
 from .vm import VirtualMachine
 from .parser import parse
+from .packaging import PackageError
 
 
 def _print_findings(findings, title: str):
@@ -102,6 +103,78 @@ def cmd_test(args):
     return 0 if passed == total else 1
 
 
+def cmd_format(args):
+    """تنسيق كود AMPL."""
+    from .devtools import format_file
+    format_file(args.file)
+    print(f"✓ تم تنسيق: {args.file}")
+    return 0
+
+
+def cmd_profile(args):
+    """تشغيل المحلل البرمجي."""
+    from .devtools import Profiler
+    with open(args.file, "r", encoding="utf-8") as f:
+        source = f.read()
+    prof = Profiler().profile_source(source, filename=args.file)
+    print(f"إجمالي وقت التنفيذ: {prof.total_time * 1000:.3f} مللي ثانية")
+    for row in prof.summary():
+        print(f"  {row['name']}: {row['calls']} استدعاء، "
+              f"{row['total_time'] * 1000:.3f} مللي ثانية")
+    return 0
+
+
+def cmd_doc(args):
+    """توليد وثائق Markdown من ملف AMPL."""
+    from .devtools import generate_docs_file
+    out = generate_docs_file(args.file, args.output)
+    print(f"✓ تم توليد الوثائق: {out}")
+    return 0
+
+
+def cmd_init(args):
+    """إنشاء مشروع AMPL جديد."""
+    from .packagemanager import PackageManager
+    pm = PackageManager()
+    project = pm.create_project(args.name, args.path, args.description or "")
+    print(f"✓ تم إنشاء مشروع: {project.name} في {args.path}")
+    print(f"  الملف الرئيسي: {project.main}")
+    print("  استخدم 'ampl install .' لتثبيت الاعتماديات، 'ampl build .' للبناء")
+    return 0
+
+
+def cmd_install(args):
+    """تثبيت اعتماديات مشروع."""
+    from .packagemanager import PackageManager
+    pm = PackageManager()
+    installed = pm.install(args.path)
+    if not installed:
+        print("✓ لا توجد اعتماديات للتثبيت")
+        return 0
+    for pkg in installed:
+        print(f"✓ تم تثبيت {pkg.name} الإصدار {pkg.version}")
+    return 0
+
+
+def cmd_publish(args):
+    """نشر حزمة إلى السجل."""
+    from .packagemanager import PackageManager
+    pm = PackageManager()
+    pkg = pm.publish(args.path, args.version)
+    print(f"✓ تم نشر الحزمة: {pkg.name} الإصدار {pkg.version}")
+    return 0
+
+
+def cmd_build(args):
+    """بناء مشروع: ترجمة الملف الرئيسي إلى bytecode."""
+    from .packagemanager import PackageManager
+    pm = PackageManager()
+    paths = pm.build(args.path)
+    for p in paths:
+        print(f"✓ تم البناء: {p}")
+    return 0
+
+
 def cmd_repl(args):
     from .vm import VirtualMachine
 
@@ -180,11 +253,47 @@ def main(argv=None):
     p_test.add_argument("directory", help="دليل الاختبارات")
     p_test.set_defaults(func=cmd_test)
 
+    p_format = sub.add_parser("format", help="تنسيق كود AMPL")
+    p_format.add_argument("file", help="ملف البرنامج .mpl")
+    p_format.set_defaults(func=cmd_format)
+
+    p_profile = sub.add_parser("profile", help="تشغيل المحلل البرمجي")
+    p_profile.add_argument("file", help="ملف البرنامج .mpl")
+    p_profile.set_defaults(func=cmd_profile)
+
+    p_doc = sub.add_parser("doc", help="توليد وثائق Markdown")
+    p_doc.add_argument("file", help="ملف البرنامج .mpl")
+    p_doc.add_argument("-o", "--output", help="مسار ملف الوثائق")
+    p_doc.set_defaults(func=cmd_doc)
+
+    p_init = sub.add_parser("init", help="إنشاء مشروع AMPL جديد")
+    p_init.add_argument("name", help="اسم المشروع")
+    p_init.add_argument("path", nargs="?", default=".", help="دليل المشروع")
+    p_init.add_argument("-d", "--description", help="وصف المشروع")
+    p_init.set_defaults(func=cmd_init)
+
+    p_install = sub.add_parser("install", help="تثبيت اعتماديات مشروع")
+    p_install.add_argument("path", help="دليل المشروع")
+    p_install.set_defaults(func=cmd_install)
+
+    p_publish = sub.add_parser("publish", help="نشر حزمة إلى السجل")
+    p_publish.add_argument("path", help="دليل الحزمة")
+    p_publish.add_argument("--version", help="إصدار الحزمة")
+    p_publish.set_defaults(func=cmd_publish)
+
+    p_build = sub.add_parser("build", help="بناء مشروع إلى bytecode")
+    p_build.add_argument("path", help="دليل المشروع")
+    p_build.set_defaults(func=cmd_build)
+
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
         parser.print_help()
         return 0
-    return args.func(args)
+    try:
+        return args.func(args)
+    except PackageError as exc:
+        print(f"✗ مدير الحزم: {exc.message}")
+        return 1
 
 
 if __name__ == "__main__":
