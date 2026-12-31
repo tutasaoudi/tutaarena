@@ -272,17 +272,18 @@ class Parser:
         return ForStmt(line=kw.line, col=kw.col, var=var, start=start, end=end, body=body)
 
     def _parse_block(self, is_function_body: bool = False) -> list:
-        """كتلة من العبارات حتى نصل إلى كلمة مفتاحية أو نهاية.
+        """كتلة من العبارات محددة بالتداخل (المسافة البادئة).
 
-        في كتلة دالة (is_function_body=True): تنتهي الكتلة عند كلمات التعريف
-        فقط (تعريف، ثابت، متغير، دالة، صنف). في كتلة تحكّم (if/while/for):
-        تنتهي عند أي كلمة مفتاحية لمستوى أعلى.
+        تنتهي الكتلة عندما نصل إلى عبارة في مستوى تداخل أقل من أول عبارة
+        في الكتلة، أو كلمة مفتاحية مختارة (وإلا، حتى)، أو نهاية الملف.
+        في جسم الدالة، التعريفات المتداخلة (دالة/صنف) تنهي الجسم أيضاً.
         """
         block = []
         self._eat_newlines()
         # الكلمات المفتاحية التي تفتح عبارة جديدة من مستوى أعلى
         top_keywords = ("تعريف", "ثابت", "متغير", "دالة", "صنف",
                         "تحقق", "قيد", "عند", "عندما", "لكل")
+        base_col: int | None = None
         while True:
             self._eat_newlines()
             tok = self._peek()
@@ -290,38 +291,26 @@ class Parser:
                 break
             if tok.kind == "NEWLINE":
                 break
-            # إذا وصلنا إلى كلمة مفتاحية تنتهي بها الكتلة (مثل وإلا، حتى)
+            # كلمات مفتاحية تنهي الكتلة (وإلا لشرط، حتى لنطاق حلقة)
             if tok.kind == "KEYWORD" and tok.value in ("وإلا", "حتى"):
                 break
-            # كلمات مفتاحية تفتح عبارة جديدة من مستوى أعلى — تنهي الكتلة
-            if tok.kind == "KEYWORD" and tok.value in top_keywords:
-                if is_function_body:
-                    # في جسم الدالة، كلمات التعريف فقط تنهي الكتلة
-                    if tok.value in ("تعريف", "ثابت", "متغير", "دالة", "صنف"):
-                        break
-                    # كلمات التحكّم والتحقق تبقى داخل جسم الدالة
-                else:
+            # تحديد عمود البداية للكتلة من أول عبارة
+            if base_col is None:
+                base_col = tok.col
+            # عبارة في مستوى تداخل أقل — نهاية الكتلة
+            if tok.col < base_col:
+                break
+            # في جسم الدالة: التعريفات المتداخلة تنهي الجسم دائماً
+            if is_function_body:
+                if tok.kind == "KEYWORD" and tok.value in ("دالة", "صنف"):
+                    break
+                # كلمات مفتاحية عليا في المستوى الرئيسي (العمود 1) تنهي الجسم
+                if tok.col == 1 and tok.kind == "KEYWORD" and tok.value in top_keywords:
                     break
             stmt = self._parse_statement()
             if stmt is None:
                 continue
             block.append(stmt)
-            # الكتلة تنتهي بعد عبارة واحدة، إلا إذا كانت السطر التالي جزءاً من نفس الكتلة
-            self._eat_newlines()
-            nxt = self._peek()
-            if nxt.kind == "NEWLINE":
-                continue
-            if nxt.kind == "KEYWORD" and nxt.value in top_keywords + ("وإلا", "حتى"):
-                if is_function_body and nxt.value not in ("تعريف", "ثابت", "متغير", "دالة", "صنف"):
-                    # كلمات التحكّم تبقى داخل جسم الدالة
-                    pass
-                else:
-                    break
-            if nxt.kind == "IDENT":
-                continue  # تعيين متتابع في الكتلة
-            if nxt.kind == "EOF":
-                break
-            break
         return block
 
     def _parse_assignment(self):

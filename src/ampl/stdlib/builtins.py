@@ -45,7 +45,7 @@ BUILTINS: dict[str, tuple] = {
     # -- النصوص --
     "طول_نص": (text_std.length, 1, "طول النص"),
     "ضم": (text_std.concat, -1, "ضمّ نصوص"),
-    "جزء_نص": (text_std.substring, 2, "جزء من النص"),
+    "جزء_نص": (text_std.substring, -1, "جزء من النص"),
     "استبدال": (text_std.replace, 3, "استبدال نص داخل نص"),
     "كبير": (text_std.upper, 1, "أحرف كبيرة"),
     "صغير": (text_std.lower, 1, "أحرف صغيرة"),

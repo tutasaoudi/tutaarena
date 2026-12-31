@@ -397,10 +397,10 @@ class Lowerer:
                                args_right=[v.name for v in arg_vals],
                                result=result, line=expr.line))
             return result
-        for a in expr.args:
-            self._lower_expr(a)
+        arg_vals = [self._lower_expr(a) for a in expr.args]
         result = self._new_var("any")
         self._emit(IRInstr(kind="call", args=[expr.name, result.name],
+                           args_right=[v.name for v in arg_vals],
                            result=result, line=expr.line,
                            nargs=len(expr.args)))
         return result

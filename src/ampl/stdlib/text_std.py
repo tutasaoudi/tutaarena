@@ -13,12 +13,19 @@ def concat(*parts: str) -> str:
     return "".join(str(p) for p in parts)
 
 
+def _to_index(x):
+    """تحويل قيمة عددية (BigInt/Rational/Decimal/int) إلى int."""
+    if hasattr(x, "to_int"):
+        return x.to_int()
+    return int(x)
+
+
 def substring(s: str, start: int, end: int | None = None) -> str:
     """استخراج جزء من النص: من البداية إلى النهاية (استبعاد النهاية)."""
-    start = int(start)
+    start = _to_index(start)
     if end is None:
         return s[start:]
-    return s[start:int(end)]
+    return s[start:_to_index(end)]
 
 
 def replace(s: str, old: str, new: str) -> str:
