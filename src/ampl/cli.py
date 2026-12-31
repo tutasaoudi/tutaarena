@@ -25,6 +25,7 @@ from .packaging import PackageError
 from .android import (ManifestError, ApkError, BundleError,
                       EmulatorError)
 from .desktop import DesktopError
+from .os import OsImageError, RunnerError
 
 
 def _print_findings(findings, title: str):
@@ -255,6 +256,35 @@ def cmd_desktop_run(args):
     return 0
 
 
+def cmd_os_build(args):
+    """بناء صورة نظام تشغيل (freestanding) من ملف AMPL."""
+    from .os import build_os_image
+    with open(args.file, encoding="utf-8") as fh:
+        source = fh.read()
+    image = build_os_image(source, output_path=args.output,
+                           name=args.name)
+    print(f"✓ تم بناء صورة OS: {image.path}")
+    print(f"  الحجم: {image.size_bytes} بايت")
+    print(f"  الاسم: {image.header['name']} الإصدار: {image.header['version']}")
+    print(f"  نقطة الدخول: 0x{image.entry:x}")
+    print(f"  التدقيق SHA-256: {image.checksum[:16]}…")
+    return 0
+
+
+def cmd_os_run(args):
+    """تشغيل صورة OS على محاكي bare metal."""
+    from .os import BareMetalRunner
+    runner = BareMetalRunner()
+    result = runner.run_image(args.image)
+    print("✓ تم تشغيل صورة OS على المحاكي")
+    for line in result.output:
+        print(f"  الناتج: {line}")
+    print(f"  المهام: {result.tasks}")
+    print(f"  الأجهزة: {result.devices}")
+    print(f"  إحصاءات النواة: {result.stats}")
+    return 0
+
+
 def cmd_repl(args):
     from .vm import VirtualMachine
 
@@ -385,6 +415,20 @@ def main(argv=None):
     p_dr.add_argument("file", help="ملف التطبيق .mpl")
     p_dr.set_defaults(func=cmd_desktop_run)
 
+    p_os = sub.add_parser("os", help="أدوات أنظمة التشغيل")
+    os_sub = p_os.add_subparsers(dest="os_command")
+
+    p_ob = os_sub.add_parser("build", help="بناء صورة نظام تشغيل (freestanding)")
+    p_ob.add_argument("file", help="ملف البرنامج .mpl")
+    p_ob.add_argument("-o", "--output", default="kernel.osimg",
+                      help="مسار الصورة")
+    p_ob.add_argument("--name", default="nucleus", help="اسم الصورة")
+    p_ob.set_defaults(func=cmd_os_build)
+
+    p_or = os_sub.add_parser("run", help="تشغيل صورة OS على المحاكي")
+    p_or.add_argument("image", help="مسار صورة OS")
+    p_or.set_defaults(func=cmd_os_run)
+
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
         parser.print_help()
@@ -395,8 +439,8 @@ def main(argv=None):
         print(f"✗ مدير الحزم: {exc.message}")
         return 1
     except (ManifestError, ApkError, BundleError, EmulatorError,
-            DesktopError) as exc:
-        print(f"✗ خطأ Android/سطح المكتب: {exc}")
+            DesktopError, OsImageError, RunnerError) as exc:
+        print(f"✗ خطأ النظام/Android: {exc}")
         return 1
 
 

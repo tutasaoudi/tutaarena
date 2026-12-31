@@ -29,7 +29,8 @@
 | I | المكتبة القياسية (رياضيات، نصوص، مصفوفات، خوارزميات، ملفات، وقت، تشفير، أداة اختبارات) | ✅ مكتملة |
 | J | مدير الحزم وأدوات التطوير (ampl.toml، تثبيت، نشر، بناء، منسّق، فحص، محلل برمجي، مولد وثائق، LSP) | ✅ مكتملة |
 | K | Android وسطح المكتب (APK/AAB، محاكي Android، إطار تطبيقات سطح المكتب، مكتبة واجهات APIs) | ✅ مكتملة |
-| L–O | أنظمة التشغيل، الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
+| L | أنظمة التشغيل (ذاكرة/MMU، مقاطعات، نواة، برامج ثابتة، صور OS، محاكي bare metal) | ✅ مكتملة |
+| M–O | محرك الذكاء الاصطناعي، Self-Hosting | قيد التنفيذ |
 
 ## بنية المشروع
 
@@ -61,6 +62,7 @@ src/ampl/                # المترجم الوبائي (bootstrap)
   devtools.py            # أدوات التطوير: منسّق، فحص، محلل برمجي، مولد وثائق، LSP
   desktop.py             # إطار تطبيقات سطح المكتب
   android/               # طبقة Android: manifest، apk، bundle، emulator
+  os/                     # طبقة أنظمة التشغيل: memory، interrupts، devices، kernel، build، runner
   compiler.py            # الخط الأساسي للمترجم
   mathcore/              # المحرك الرياضي
     exact.py             # BigInt، Rational، DecimalExact، Complex
@@ -68,8 +70,8 @@ src/ampl/                # المترجم الوبائي (bootstrap)
     symbolic.py          # الحساب الرمزي والفترات
     calculus.py          # التفاضل والتكامل
   cli.py                 # واجهة المستخدم البرمجية
-examples/                # 22 برنامجاً حقيقياً قابلاً للتنفيذ + 8 اختبارات
-tests/                   # 238 اختباراً شاملاً
+examples/                # 23 برنامجاً حقيقياً قابلاً للتنفيذ + 9 اختبارات
+tests/                   # 274 اختباراً شاملاً
 ```
 
 ## التثبيت والاستخدام
@@ -110,6 +112,10 @@ ampl publish ./myproject                # نشر الحزمة إلى السجل
 ampl android build ./myproject -o app.apk  # بناء APK
 ampl android run app.apk                   # تشغيل على المحاكي
 ampl desktop run examples/22_desktop.mpl   # تشغيل تطبيق سطح مكتب
+
+# أنظمة التشغيل (المرحلة L)
+ampl os build examples/23_os.mpl -o kernel.osimg   # بناء صورة OS
+ampl os run kernel.osimg                            # تشغيل على المحاكي
 ```
 
 أو مباشرةً:
