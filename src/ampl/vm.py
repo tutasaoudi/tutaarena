@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from .mathcore.exact import AmplMathError, BigInt, Complex, DecimalExact, Rational, to_exact
+from .memory import MemoryManager, MemoryError_ampl
 
 
 class VMError(Exception):
@@ -16,14 +17,16 @@ class VMError(Exception):
 class VirtualMachine:
     """محرك التنفيذ — stack-based bytecode VM."""
 
-    def __init__(self):
+    def __init__(self, gc_enabled: bool = False):
         self.stack: list = []
         self.vars: dict[str, object] = {}
-        self.functions: dict[str, tuple] = {}  # name -> (params, bytecode, return_addr)
+        self.functions: dict[str, tuple] = {}  # name -> (params, bytecode)
         self.instrs: list = []
         self.pc = 0
         self.output: list = []
         self.verbose = True  # هل تُطبّق النواتج مباشرةً
+        self.memory = MemoryManager(gc_enabled=gc_enabled)
+        self._obj_ids: dict[int, int] = {}  # id(obj) -> object_id (للجذور)
 
     # -- إعداد البرنامج ------------------------------------------------------------
     def load(self, bytecode: list, functions: dict):
@@ -45,6 +48,35 @@ class VirtualMachine:
             self.pc += 1
             self._dispatch(op, arg)
         return self.output
+
+    # -- إدارة الذاكرة ------------------------------------------------------------
+    def _track_object(self, obj):
+        """تسجيل كائن في مدير الذاكرة وتتبع معرفّه."""
+        if isinstance(obj, (list, str)):
+            obj_id = self.memory.alloc_object(obj, arena_name="heap")
+            self._obj_ids[id(obj)] = obj_id
+
+    def _collect_roots(self) -> set[int]:
+        """جمع معرفات الكائنات القابلة للوصول (المكدّس والمتغيرات)."""
+        roots = set()
+        for obj in self.stack:
+            oid = self._obj_ids.get(id(obj))
+            if oid is not None:
+                roots.add(oid)
+        for obj in self.vars.values():
+            oid = self._obj_ids.get(id(obj))
+            if oid is not None:
+                roots.add(oid)
+        return roots
+
+    def collect_garbage(self) -> int:
+        """تشغيل GC (إذا كان ممكّناً) وجمع الكائنات غير القابلة للوصول."""
+        roots = self._collect_roots()
+        return self.memory.collect_garbage(roots)
+
+    def memory_stats(self) -> str:
+        """إرجاع تقرير إحصاءات الذاكرة."""
+        return self.memory.stats_report()
 
     def append_and_run(self, bytecode: list, functions: dict, max_steps: int = 10_000_000):
         """إضافة bytecode إلى البرنامج الجاري وتنفيذه من الموقع الحالي.
@@ -101,6 +133,7 @@ class VirtualMachine:
             for _ in range(n):
                 vals.append(self.stack.pop())
             vals.reverse()
+            self._track_object(vals)
             self.stack.append(vals)
         elif op == "MAKE_MATRIX":
             n = arg
@@ -108,6 +141,7 @@ class VirtualMachine:
             for _ in range(n):
                 rows.append(self.stack.pop())
             rows.reverse()
+            self._track_object(rows)
             self.stack.append(rows)
         elif op == "PRINT":
             value = self.stack.pop()

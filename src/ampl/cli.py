@@ -16,6 +16,7 @@ import sys
 from . import __version__
 from .analyzer import analyze_program
 from .compiler import compile_file, compile_program
+from .vm import VirtualMachine
 from .parser import parse
 
 
@@ -35,6 +36,12 @@ def cmd_run(args):
         print("✗ الترجمة فشلت بسبب أخطاء مثبتة")
         return 1
     _print_findings(result.findings, "التحليل الرياضي")
+    if args.mem:
+        vm = VirtualMachine()
+        vm.load(result.bytecode, result.functions)
+        vm.run()
+        print("=== إحصاءات الذاكرة ===")
+        print(vm.memory_stats())
     return 0
 
 
@@ -60,6 +67,24 @@ def cmd_lint(args):
     _print_findings(findings, "التحليل الرياضي")
     proven = [f for f in findings if f.severity == "خطأ مثبت"]
     return 1 if proven else 0
+
+
+def cmd_mem(args):
+    """تنفيذ البرنامج وعرض إحصاءات إدارة الذاكرة."""
+    result = compile_file(args.file, run=False)
+    if not result.success:
+        _print_findings(result.findings, "اكتشاف الأخطاء")
+        return 1
+    _print_findings(result.findings, "التحليل الرياضي")
+    vm = VirtualMachine(gc_enabled=args.gc)
+    vm.load(result.bytecode, result.functions)
+    vm.run()
+    if args.gc:
+        collected = vm.collect_garbage()
+        print(f"جمع قمامة: حرّك {collected} كائناً")
+    print("=== إحصاءات الذاكرة ===")
+    print(vm.memory_stats())
+    return 0
 
 
 def cmd_repl(args):
@@ -117,6 +142,7 @@ def main(argv=None):
 
     p_run = sub.add_parser("run", help="ترجمة وتنفيذ البرنامج")
     p_run.add_argument("file", help="ملف البرنامج .mpl")
+    p_run.add_argument("--mem", action="store_true", help="عرض إحصاءات الذاكرة بعد التنفيذ")
     p_run.set_defaults(func=cmd_run)
 
     p_compile = sub.add_parser("compile", help="ترجمة البرنامج إلى IR و bytecode")
@@ -129,6 +155,11 @@ def main(argv=None):
 
     p_repl = sub.add_parser("repl", help="بيئة تفاعلية")
     p_repl.set_defaults(func=cmd_repl)
+
+    p_mem = sub.add_parser("mem", help="تنفيذ وعرض إحصاءات إدارة الذاكرة")
+    p_mem.add_argument("file", help="ملف البرنامج .mpl")
+    p_mem.add_argument("--gc", action="store_true", help="تمكين جامع القمامة الاختياري")
+    p_mem.set_defaults(func=cmd_mem)
 
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
