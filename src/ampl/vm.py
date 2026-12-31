@@ -217,6 +217,8 @@ class VirtualMachine:
         return bool(value)
 
     def _format(self, value) -> str:
+        if isinstance(value, bool):
+            return "صحيح" if value else "خطأ"
         if isinstance(value, DecimalExact):
             return str(value)
         if isinstance(value, list):
@@ -224,6 +226,22 @@ class VirtualMachine:
         return str(value)
 
     def _call(self, name: str):
+        # دالة داخلية من المكتبة القياسية
+        from .stdlib.builtins import get_builtin
+        builtin = get_builtin(name)
+        if builtin is not None:
+            func, arity, _doc = builtin
+            nargs = arity if arity >= 0 else len(self.stack)
+            args = []
+            for _ in range(nargs):
+                args.append(self.stack.pop())
+            args.reverse()
+            try:
+                result = func(*args)
+            except Exception as e:
+                raise VMError(f"خطأ في الدالة الداخلية '{name}': {e}")
+            self.stack.append(result)
+            return
         if name not in self.functions:
             raise VMError(f"استدعاء دالة غير معرفة: {name}")
         params_names, body = self.functions[name]

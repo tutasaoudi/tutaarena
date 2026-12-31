@@ -615,7 +615,23 @@ class MathematicalAnalyzer:
 
     def _analyze_call(self, expr: FuncCall):
         if expr.name not in self.functions:
-            # دالة مكتبية أو صنف — نتحقق من الأسماء الخاصة
+            # دالة مكتبية داخلية (builtin) من المكتبة القياسية
+            from .stdlib.builtins import get_builtin
+            builtin = get_builtin(expr.name)
+            if builtin is not None:
+                func, arity, doc = builtin
+                if arity >= 0 and len(expr.args) != arity:
+                    self.add_finding(
+                        SEVERITY_PROVEN, "خطأ في عدد الحجج",
+                        f"الدالة الداخلية '{expr.name}' تتطلب {arity} حجة، لكن وُجد {len(expr.args)}",
+                        expr.line, expr.col,
+                        equation=f"{expr.name}(...) ← {len(expr.args)} حجة (المتوقع {arity})",
+                        fix=f"قلل أو زِد الحجج لتصبح {arity}",
+                    )
+                for a in expr.args:
+                    self._analyze_expr(a)
+                return SymbolInfo(name="", typ=AnyType(), value=None)
+            # أسماء خاصة لبناء المصفوفات
             if expr.name in ("مصفوفة", "متجه", "مصفوفة_أبعاد"):
                 args_info = [self._analyze_expr(a) for a in expr.args]
                 if expr.name == "متجه":
@@ -627,7 +643,7 @@ class MathematicalAnalyzer:
                 SEVERITY_PROVEN, "دالة غير معرفة",
                 f"الدالة '{expr.name}' غير معرّفة",
                 expr.line, expr.col,
-                fix=f"عرّف دالة '{expr.name}' أو أضف مكتبة تحتوي عليها",
+                fix=f"عرّف دالة '{expr.name}' أو استخدم دالة داخلية من المكتبة القياسية",
             )
             return SymbolInfo(name="", typ=AnyType(), value=None)
         fn = self.functions[expr.name]

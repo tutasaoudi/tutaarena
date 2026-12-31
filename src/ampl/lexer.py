@@ -36,7 +36,7 @@ SYMBOLS = {
     "(": "LPAREN", ")": "RPAREN",
     "[": "LBRACKET", "]": "RBRACKET",
     "{": "LBRACE", "}": "RBRACE",
-    ",": "COMMA", ";": "SEMICOLON", ":": "COLON",
+    ",": "COMMA", "،": "COMMA", ";": "SEMICOLON", ":": "COLON",
     ".": "DOT",
     "∈": "IN", "∉": "NOT_IN",
     "π": "PI",
@@ -115,7 +115,9 @@ class Lexer:
             if ch in SYMBOLS:
                 start_line, start_col = self.line, self.col
                 self._advance()
-                tokens.append(Token("SYMBOL", ch, start_line, start_col))
+                # توحيد الفاصلة العربية إلى الفاصلة العادية
+                value = "," if ch == "،" else ch
+                tokens.append(Token("SYMBOL", value, start_line, start_col))
                 continue
             if ch == "'":
                 tokens.append(self._read_string("'"))

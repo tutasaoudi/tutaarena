@@ -16,6 +16,7 @@ import sys
 from . import __version__
 from .analyzer import analyze_program
 from .compiler import compile_file, compile_program
+from .testrunner import run_tests, summary
 from .vm import VirtualMachine
 from .parser import parse
 
@@ -85,6 +86,20 @@ def cmd_mem(args):
     print("=== إحصاءات الذاكرة ===")
     print(vm.memory_stats())
     return 0
+
+
+def cmd_test(args):
+    """تشغيل اختبارات AMPL من دليل."""
+    results = run_tests(args.directory)
+    if not results:
+        print(f"✗ لا توجد اختبارات في: {args.directory}")
+        return 1
+    for r in results:
+        print(r)
+        print()
+    passed, total = summary(results)
+    print(f"المجموع: {passed}/{total} اختباراً نجح")
+    return 0 if passed == total else 1
 
 
 def cmd_repl(args):
@@ -160,6 +175,10 @@ def main(argv=None):
     p_mem.add_argument("file", help="ملف البرنامج .mpl")
     p_mem.add_argument("--gc", action="store_true", help="تمكين جامع القمامة الاختياري")
     p_mem.set_defaults(func=cmd_mem)
+
+    p_test = sub.add_parser("test", help="تشغيل اختبارات AMPL")
+    p_test.add_argument("directory", help="دليل الاختبارات")
+    p_test.set_defaults(func=cmd_test)
 
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):
