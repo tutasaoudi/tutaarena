@@ -42,6 +42,8 @@ class CodeGenerator:
                 bytecode.append(("ASSERT",))
             elif ins.kind == "return":
                 bytecode.append(("RETURN",))
+            elif ins.kind == "pop":
+                bytecode.append(("POP",))
             elif ins.kind == "load_const":
                 bytecode.append(("LOAD_CONST", ins.args[0]))
             elif ins.kind == "load_var":

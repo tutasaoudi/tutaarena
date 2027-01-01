@@ -126,6 +126,8 @@ class VirtualMachine:
             cond = self.stack.pop()
             if not self._to_bool(cond):
                 self.pc = arg
+        elif op == "POP":
+            self.stack.pop()
         elif op == "CALL":
             self._call(arg, nargs)
         elif op == "MAKE_VECTOR":
@@ -192,6 +194,21 @@ class VirtualMachine:
         raise VMError(f"عملية غير مدعومة: {op}")
 
     def _cmp(self, a, b, op: str) -> bool:
+        if isinstance(a, str) or isinstance(b, str):
+            sa, sb = str(a), str(b)
+            if op == "=":
+                return sa == sb
+            if op == "≠":
+                return sa != sb
+            if op == "<":
+                return sa < sb
+            if op == ">":
+                return sa > sb
+            if op == "≤":
+                return sa <= sb
+            if op == "≥":
+                return sa >= sb
+            return False
         try:
             a = to_exact(a)
             b = to_exact(b)
@@ -273,15 +290,17 @@ class VirtualMachine:
                 if steps > 1_000_000:
                     raise VMError(f"تجاوز الحد في الدالة {name}")
                 steps += 1
-                op = body[self.pc][0]
-                arg = body[self.pc][1] if len(body[self.pc]) > 1 else None
+                ins = body[self.pc]
+                op = ins[0]
+                arg = ins[1] if len(ins) > 1 else None
+                nargs = ins[2] if len(ins) > 2 else 0
                 self.pc += 1
                 if op == "RETURN":
                     # القيمة المرجوعة على رأس المكدّس
                     has_ret = True
                     ret_value = self.stack.pop() if self.stack else None
                     break
-                self._dispatch(op, arg)
+                self._dispatch(op, arg, nargs)
         finally:
             self.instrs = saved_instrs
             self.pc = saved_pc

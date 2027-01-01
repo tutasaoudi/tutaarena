@@ -237,7 +237,7 @@ class Lexer:
             ch = self.source[self.pos]
             if ch == "\\" and self.pos + 1 < len(self.source):
                 esc = self.source[self.pos + 1]
-                mapping = {"n": "\n", "t": "\t", "\\": "\\", '"': '"', "'": "'"}
+                mapping = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'"}
                 parts.append(mapping.get(esc, esc))
                 self._advance()
                 self._advance()

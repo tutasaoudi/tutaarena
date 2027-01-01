@@ -63,6 +63,7 @@ class Lowerer:
 
     def _emit_label(self, label: str):
         self.labels[label] = len(self.module.instrs)
+        return label
 
     def _resolve_labels(self):
         for ins in self.module.instrs:
@@ -108,7 +109,9 @@ class Lowerer:
         elif isinstance(stmt, ForStmt):
             self._lower_for(stmt)
         elif isinstance(stmt, Expr):
-            self._lower_expr(stmt)
+            val = self._lower_expr(stmt)
+            if val is not None:
+                self._emit(IRInstr(kind="pop", args=[val.name], result=val, line=stmt.line))
 
     def _lower_var_decl(self, stmt: VarDecl):
         # إعلان نوع فقط — لا يصدر تعليمات (يُعالج في التحليل الساكن)
@@ -123,26 +126,38 @@ class Lowerer:
 
     def _lower_if(self, stmt: IfStmt):
         cond = self._lower_expr(stmt.condition)
-        self._emit(IRInstr(kind="jump_if_false", args=["L_else", cond.name], result=cond, line=stmt.line))
+        c = self.var_counter
+        l_else = f"L_else_{c}"
+        l_end = f"L_end_{c}"
+        self.var_counter = c + 2
+        self._emit(IRInstr(kind="jump_if_false", args=[l_else, cond.name], result=cond, line=stmt.line))
         self._lower_block(stmt.body)
-        self._emit(IRInstr(kind="jump", args=["L_end"], line=stmt.line))
-        self._emit_label("L_else")
+        self._emit(IRInstr(kind="jump", args=[l_end], line=stmt.line))
+        self._emit_label(l_else)
         self._lower_block(stmt.else_body)
-        self._emit_label("L_end")
+        self._emit_label(l_end)
 
     def _lower_while(self, stmt: WhileStmt):
-        self._emit_label("L_while_start")
+        c = self.var_counter
+        l_start = f"L_ws_{c}"
+        l_end = f"L_we_{c}"
+        self.var_counter = c + 2
+        self._emit_label(l_start)
         cond = self._lower_expr(stmt.condition)
-        self._emit(IRInstr(kind="jump_if_false", args=["L_while_end", cond.name], result=cond, line=stmt.line))
+        self._emit(IRInstr(kind="jump_if_false", args=[l_end, cond.name], result=cond, line=stmt.line))
         self._lower_block(stmt.body)
-        self._emit(IRInstr(kind="jump", args=["L_while_start"], line=stmt.line))
-        self._emit_label("L_while_end")
+        self._emit(IRInstr(kind="jump", args=[l_start], line=stmt.line))
+        self._emit_label(l_end)
 
     def _lower_for(self, stmt: ForStmt):
         # تهيئة المتغير
         start_val = self._lower_expr(stmt.start)
         self._emit(IRInstr(kind="store_var", args=[stmt.var], result=start_val, line=stmt.line))
-        self._emit_label("L_for_cond")
+        c = self.var_counter
+        l_cond = f"L_fc_{c}"
+        l_end = f"L_fe_{c}"
+        self.var_counter = c + 2
+        self._emit_label(l_cond)
         # مقارنة: var <= end — يدفع المتغير أولاً ثم النهاية حتى يحسب الـ VM var ≤ end
         var_val = self._new_var("int")
         self._emit(IRInstr(kind="load_var", args=[stmt.var], result=var_val, line=stmt.line))
@@ -150,7 +165,7 @@ class Lowerer:
         cond = self._new_var("bool")
         self._emit(IRInstr(kind="cmp", args=["≤"], args_right=[var_val.name, end_val.name],
                           result=cond, line=stmt.line))
-        self._emit(IRInstr(kind="jump_if_false", args=["L_for_end", cond.name], result=cond, line=stmt.line))
+        self._emit(IRInstr(kind="jump_if_false", args=[l_end, cond.name], result=cond, line=stmt.line))
         self._lower_block(stmt.body)
         # تزايد المتغير بمقدار 1
         inc = self._new_var("int")
@@ -161,14 +176,15 @@ class Lowerer:
         self._emit(IRInstr(kind="binop", args=["+"], args_right=[cur.name, inc.name],
                           result=summed, line=stmt.line))
         self._emit(IRInstr(kind="store_var", args=[stmt.var, summed.name], result=summed, line=stmt.line))
-        self._emit(IRInstr(kind="jump", args=["L_for_cond"], line=stmt.line))
-        self._emit_label("L_for_end")
+        self._emit(IRInstr(kind="jump", args=[l_cond], line=stmt.line))
+        self._emit_label(l_end)
 
     def _lower_function(self, stmt: FunctionDecl):
         sub_module = IRModule(name=stmt.name)
         lowerer = Lowerer(self.program, sub_module, functions=self.functions)
         last_expr_value = None
         has_return = False
+        body_stmts = [s for s in stmt.body if s is not None]
         for s in stmt.body:
             if s is None:
                 continue
@@ -180,7 +196,11 @@ class Lowerer:
                 else:
                     lowerer._emit(IRInstr(kind="return", args=[], line=s.line))
             elif isinstance(s, Expr):
+                is_last = (s is body_stmts[-1] if body_stmts else False)
                 last_expr_value = lowerer._lower_expr(s)
+                if not (not has_return and is_last):
+                    if last_expr_value is not None:
+                        lowerer._emit(IRInstr(kind="pop", args=[last_expr_value.name], result=last_expr_value, line=s.line))
             else:
                 lowerer._lower_stmt(s)
         # إذا لم يحتوِ الجسم على استدعاء صريح، نُرجع قيمة التعبير الأخير

@@ -143,6 +143,11 @@ class MathematicalAnalyzer:
 
     # -- المرور على البرنامج -----------------------------------------------------
     def analyze(self, program: Program) -> list[Finding]:
+        # المسار الأول: جمع كل دوال المستخدم لتدعم الإشارات المتقدمة
+        for stmt in program.statements:
+            if isinstance(stmt, FunctionDecl):
+                self.functions[stmt.name] = stmt
+        # المسار الثاني: التحليل الكامل
         for stmt in program.statements:
             if stmt is None:
                 continue

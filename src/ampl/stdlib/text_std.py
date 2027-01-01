@@ -76,6 +76,18 @@ def index_of(s: str, sub: str) -> int:
     return idx
 
 
+def char_code(s: str, idx: int = 0) -> int:
+    """رمز الحرف (unicode) عند الفهرس المعطى."""
+    return ord(s[int(idx)])
+
+
+def char_category(s: str, idx: int = 0) -> str:
+    """فئة الحرف (كود فئة Unicode: L لحرف، N لرقم، الخ)."""
+    import unicodedata
+    c = s[int(idx)]
+    return unicodedata.category(c)
+
+
 def repeat(s: str, n: int) -> str:
     return s * int(n)
 
