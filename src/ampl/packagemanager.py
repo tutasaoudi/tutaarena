@@ -23,6 +23,17 @@ from .packaging import (
 )
 
 
+def _json_default(obj):
+    """تحويل أنواع BigInt/Rational/DecimalExact إلى نصوص لـ JSON serialization."""
+    try:
+        from .mathcore.exact import BigInt, Rational, DecimalExact
+        if isinstance(obj, (BigInt, Rational, DecimalExact)):
+            return str(obj)
+    except ImportError:
+        pass
+    return str(obj)
+
+
 def default_registry_dir() -> str:
     return os.path.join(os.path.expanduser("~"), ".ampl", "registry")
 
@@ -225,7 +236,7 @@ class PackageManager:
             json.dump({"bytecode": result.bytecode,
                        "functions": {k: v for k, v in
                                      result.functions.items()}},
-                      fh, ensure_ascii=False)
+                      fh, ensure_ascii=False, default=_json_default)
         return [code_path]
 
     def test_project(self, project_dir: str) -> dict:

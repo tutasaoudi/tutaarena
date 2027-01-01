@@ -183,6 +183,17 @@ def cmd_build(args):
     return 0
 
 
+def _android_json_default(obj):
+    """تحويل أنواع BigInt/Rational إلى نصوص لـ JSON serialization."""
+    try:
+        from .mathcore.exact import BigInt, Rational, DecimalExact
+        if isinstance(obj, (BigInt, Rational, DecimalExact)):
+            return str(obj)
+    except ImportError:
+        pass
+    return str(obj)
+
+
 def cmd_android_build(args):
     """بناء APK لتطبيق AMPL من مشروع (دليل يحتوي ampl.toml و main.mpl)."""
     from .android import Manifest, Activity, build_apk
@@ -194,7 +205,8 @@ def cmd_android_build(args):
         paths = pm.build(project_dir)
         app_bc = paths[0] if paths else app_bc
     bytecode = json.load(open(app_bc, encoding="utf-8"))
-    bc_bytes = json.dumps(bytecode, ensure_ascii=False).encode("utf-8")
+    bc_bytes = json.dumps(bytecode, ensure_ascii=False,
+                          default=_android_json_default).encode("utf-8")
 
     manifest_data = {}
     mt = os.path.join(project_dir, "android_manifest.json")
