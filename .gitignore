@@ -6,4 +6,7 @@ build/
 dist/
 .pytest_cache/
 releases/
+
+# الأصول: استبعاد APK العام، لكن السماح بمتابعة assets/release/
 *.apk
+!assets/release/*.apk

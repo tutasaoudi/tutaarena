@@ -31,7 +31,66 @@
 | K | Android وسطح المكتب (APK/AAB، محاكي Android، إطار تطبيقات سطح المكتب، مكتبة واجهات APIs) | ✅ مكتملة |
 | L | أنظمة التشغيل (ذاكرة/MMU، مقاطعات، نواة، برامج ثابتة، صور OS، محاكي bare metal) | ✅ مكتملة |
 | M | محرك الذكاء الاصطناعي (Tensor، كميات FP16/BF16/INT8/INT4، KV cache، tokenization، sampling، GGUF، محرك تخمين) | ✅ مكتملة |
-| N–O | Self-Hosting، الاستقلال والاستقرار | قيد التنفيذ |
+| N–O | Self-Hosting، الاستقلال والاستقرار | ✅ مكتملة |
+
+## 📦 **تنصيب البرنامج — Release Assets (v0.1.0)**
+
+> **⚠️ ملفت للانتباه:** الأصول الجاهزة للتثبيت متاحة الآن في دليل **[`assets/release/`](assets/release/)**. يمكن تحميلها مباشرة حسب نظام التشغيل:
+
+| الملف | المنصة | الحجم |
+|---|---|---|
+| **`ampl-linux`** | Linux | ~109 KB |
+| **`ampl-android.apk`** | Android | ~1 KB |
+| **`ampl-windows.zip`** | Windows | ~366 KB |
+| **`ampl-source.tar.gz`** | المصدر (جميع المنصات) | ~329 KB |
+
+### **طريقة التنصيب — Linux**
+
+```bash
+# 1. منح صلاحية التنفيذ
+chmod +x ampl-linux
+
+# 2. تشغيل برنامج AMPL
+./ampl-linux run program.mpl
+
+# أو استخدام الرمز العالمي
+sudo cp ampl-linux /usr/local/bin/ampl
+ampl run program.mpl
+```
+
+### **طريقة التنصيب — Windows**
+
+1. **فك الضغط** عن `ampl-windows.zip`.
+2. **فتح الدليل** الناتج (`ampl-0.1.0-windows/`).
+3. **تشغيل** `ampl.bat`:
+   ```bat
+   ampl.bat run program.mpl
+   ```
+4. **أو تثبيت** كمحزمة Python:
+   ```bat
+   pip install --break-system-packages .
+   ampl run program.mpl
+   ```
+
+### **طريقة التنصيب — Android**
+
+1. **نقل** ملف `ampl-android.apk` إلى جهاز Android.
+2. **النقر** على الملف لتثبيت التطبيق (قد يتطلب تفعيل "التثبيت من مصادر غير معروفة").
+3. **فتح** التطبيق — يُشغل برنامج `main.mpl` المُضمَّن.
+
+### **طريقة التنصيب — من المصدر (جميع المنصات)**
+
+```bash
+# 1. فك الضغط
+tar -xzf ampl-source.tar.gz
+cd ampl-0.1.0
+
+# 2. التثبيت (يتطلب Python 3.10+)
+pip install --break-system-packages .
+
+# 3. التشغيل
+ampl run program.mpl
+```
 
 ## بنية المشروع
 
